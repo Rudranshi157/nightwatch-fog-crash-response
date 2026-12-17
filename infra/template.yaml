@@ -1,0 +1,359 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: NightWatch backend - API Gateway, Lambda, DynamoDB, SQS FIFO, SNS, S3 audit anchor
+
+Parameters:
+  OperatorApiKey:
+    Type: String
+    NoEcho: true
+    MinLength: 20
+    Description: API key for the dashboard/operator (min 20 chars)
+  SimulatorApiKey:
+    Type: String
+    NoEcho: true
+    MinLength: 20
+    Description: API key for the simulator (min 20 chars)
+  AiServiceUrl:
+    Type: String
+    Default: ''
+    Description: Base URL of the FastAPI service. Leave empty to run on the built-in rule-based fallback.
+  AiServiceKey:
+    Type: String
+    NoEcho: true
+    Default: ''
+  AlertEmail:
+    Type: String
+    Default: ''
+    Description: Optional. Subscribes this email to all three alert topics (the safe fallback if SMS is not ready).
+  CorsOrigin:
+    Type: String
+    Default: '*'
+    Description: Amplify app URL once known, for example https://main.abc123.amplifyapp.com
+
+Conditions:
+  HasAlertEmail: !Not [!Equals [!Ref AlertEmail, '']]
+
+Globals:
+  Function:
+    Runtime: nodejs22.x
+    Architectures: [arm64]
+    MemorySize: 512
+    Environment:
+      Variables:
+        STORAGE: dynamo
+        REPORTS_TABLE: !Ref ReportsTable
+        INCIDENTS_TABLE: !Ref IncidentsTable
+        RESPONDERS_TABLE: !Ref RespondersTable
+        FOG_TABLE: !Ref FogTable
+        AUDIT_TABLE: !Ref AuditTable
+        FLAGGED_TABLE: !Ref FlaggedTable
+        COUNTERS_TABLE: !Ref CountersTable
+        QUEUE_URL: !Ref ReportQueue
+        SNS_TOLL_ARN: !Ref TollTopic
+        SNS_AMBULANCE_ARN: !Ref AmbulanceTopic
+        SNS_POLICE_ARN: !Ref PoliceTopic
+        ANCHOR_BUCKET: !Ref AnchorBucket
+        AI_SERVICE_URL: !Ref AiServiceUrl
+        AI_SERVICE_KEY: !Ref AiServiceKey
+        AI_TIMEOUT_MS: '8000'
+        OPERATOR_API_KEY: !Ref OperatorApiKey
+        SIMULATOR_API_KEY: !Ref SimulatorApiKey
+        CORS_ORIGIN: !Ref CorsOrigin
+
+Resources:
+  # ---------------- API ----------------
+  Api:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: prod
+      Cors:
+        AllowMethods: "'GET,POST,PATCH,OPTIONS'"
+        AllowHeaders: "'Content-Type,x-api-key'"
+        AllowOrigin: !Sub "'${CorsOrigin}'"
+      Auth:
+        ApiKeyRequired: true
+      GatewayResponses:
+        DEFAULT_4XX:
+          ResponseParameters:
+            Headers:
+              Access-Control-Allow-Origin: !Sub "'${CorsOrigin}'"
+              Access-Control-Allow-Headers: "'Content-Type,x-api-key'"
+        DEFAULT_5XX:
+          ResponseParameters:
+            Headers:
+              Access-Control-Allow-Origin: !Sub "'${CorsOrigin}'"
+              Access-Control-Allow-Headers: "'Content-Type,x-api-key'"
+
+  OperatorKey:
+    Type: AWS::ApiGateway::ApiKey
+    Properties:
+      Enabled: true
+      Value: !Ref OperatorApiKey
+      StageKeys:
+        - RestApiId: !Ref Api
+          StageName: !Ref Api.Stage
+  SimulatorKey:
+    Type: AWS::ApiGateway::ApiKey
+    Properties:
+      Enabled: true
+      Value: !Ref SimulatorApiKey
+      StageKeys:
+        - RestApiId: !Ref Api
+          StageName: !Ref Api.Stage
+
+  # Throttling keeps a 300-report burst (or a runaway script) from flooding the account.
+  UsagePlan:
+    Type: AWS::ApiGateway::UsagePlan
+    Properties:
+      UsagePlanName: !Sub '${AWS::StackName}-plan'
+      ApiStages:
+        - ApiId: !Ref Api
+          Stage: !Ref Api.Stage
+      Throttle:
+        RateLimit: 50
+        BurstLimit: 100
+      Quota:
+        Limit: 50000
+        Period: DAY
+  OperatorPlanKey:
+    Type: AWS::ApiGateway::UsagePlanKey
+    Properties:
+      KeyId: !Ref OperatorKey
+      KeyType: API_KEY
+      UsagePlanId: !Ref UsagePlan
+  SimulatorPlanKey:
+    Type: AWS::ApiGateway::UsagePlanKey
+    Properties:
+      KeyId: !Ref SimulatorKey
+      KeyType: API_KEY
+      UsagePlanId: !Ref UsagePlan
+
+  # ---------------- Lambdas ----------------
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/
+      Handler: src/lambda-api.handler
+      Timeout: 25
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref ReportsTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref IncidentsTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref RespondersTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref FogTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref FlaggedTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref CountersTable }
+        - SQSSendMessagePolicy: { QueueName: !GetAtt ReportQueue.QueueName }
+        - SNSPublishMessagePolicy: { TopicName: !GetAtt TollTopic.TopicName }
+        - SNSPublishMessagePolicy: { TopicName: !GetAtt AmbulanceTopic.TopicName }
+        - SNSPublishMessagePolicy: { TopicName: !GetAtt PoliceTopic.TopicName }
+        - Version: '2012-10-17'
+          Statement:
+            # Audit ledger: append and read only. No UpdateItem, no DeleteItem.
+            - Effect: Allow
+              Action: [dynamodb:PutItem, dynamodb:Query]
+              Resource: !GetAtt AuditTable.Arn
+            - Effect: Allow
+              Action: [s3:PutObject, s3:GetObject]
+              Resource: !Sub '${AnchorBucket.Arn}/*'
+      Events:
+        Health:
+          Type: Api
+          Properties:
+            RestApiId: !Ref Api
+            Path: /health
+            Method: GET
+            Auth:
+              ApiKeyRequired: false
+        Proxy:
+          Type: Api
+          Properties:
+            RestApiId: !Ref Api
+            Path: /{proxy+}
+            Method: ANY
+
+  WorkerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/
+      Handler: src/lambda-worker.handler
+      Timeout: 300
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref ReportsTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref IncidentsTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref RespondersTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref FogTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref CountersTable }
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action: [dynamodb:PutItem, dynamodb:Query]
+              Resource: !GetAtt AuditTable.Arn
+      Events:
+        Reports:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt ReportQueue.Arn
+            BatchSize: 10
+            FunctionResponseTypes: [ReportBatchItemFailures]
+
+  # ---------------- Queue (FIFO, one message group = ordered, one at a time) ----------------
+  ReportQueueDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub '${AWS::StackName}-reports-dlq.fifo'
+      FifoQueue: true
+      MessageRetentionPeriod: 1209600
+  ReportQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub '${AWS::StackName}-reports.fifo'
+      FifoQueue: true
+      VisibilityTimeout: 1800
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt ReportQueueDLQ.Arn
+        maxReceiveCount: 5
+
+  # ---------------- DynamoDB (on-demand) ----------------
+  ReportsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: reportId, AttributeType: S }
+        - { AttributeName: timeBucket, AttributeType: S }
+        - { AttributeName: receivedAt, AttributeType: S }
+      KeySchema:
+        - { AttributeName: reportId, KeyType: HASH }
+      GlobalSecondaryIndexes:
+        - IndexName: byBucket
+          KeySchema:
+            - { AttributeName: timeBucket, KeyType: HASH }
+            - { AttributeName: receivedAt, KeyType: RANGE }
+          Projection: { ProjectionType: ALL }
+  IncidentsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: incidentId, AttributeType: S }
+        - { AttributeName: status, AttributeType: S }
+        - { AttributeName: updatedAt, AttributeType: S }
+      KeySchema:
+        - { AttributeName: incidentId, KeyType: HASH }
+      GlobalSecondaryIndexes:
+        - IndexName: byStatus
+          KeySchema:
+            - { AttributeName: status, KeyType: HASH }
+            - { AttributeName: updatedAt, KeyType: RANGE }
+          Projection: { ProjectionType: ALL }
+  RespondersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{ AttributeName: unitId, AttributeType: S }]
+      KeySchema: [{ AttributeName: unitId, KeyType: HASH }]
+  FogTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{ AttributeName: segmentId, AttributeType: S }]
+      KeySchema: [{ AttributeName: segmentId, KeyType: HASH }]
+  FlaggedTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{ AttributeName: reporterId, AttributeType: S }]
+      KeySchema: [{ AttributeName: reporterId, KeyType: HASH }]
+  CountersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{ AttributeName: name, AttributeType: S }]
+      KeySchema: [{ AttributeName: name, KeyType: HASH }]
+  AuditTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: incidentId, AttributeType: S }
+        - { AttributeName: seqKey, AttributeType: S }
+      KeySchema:
+        - { AttributeName: incidentId, KeyType: HASH }
+        - { AttributeName: seqKey, KeyType: RANGE }
+      PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
+
+  # ---------------- Alerts ----------------
+  TollTopic:
+    Type: AWS::SNS::Topic
+    Properties: { DisplayName: NightWatch toll }
+  AmbulanceTopic:
+    Type: AWS::SNS::Topic
+    Properties: { DisplayName: NightWatch ambulance }
+  PoliceTopic:
+    Type: AWS::SNS::Topic
+    Properties: { DisplayName: NightWatch police }
+  TollEmail:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertEmail
+    Properties: { TopicArn: !Ref TollTopic, Protocol: email, Endpoint: !Ref AlertEmail }
+  AmbulanceEmail:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertEmail
+    Properties: { TopicArn: !Ref AmbulanceTopic, Protocol: email, Endpoint: !Ref AlertEmail }
+  PoliceEmail:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertEmail
+    Properties: { TopicArn: !Ref PoliceTopic, Protocol: email, Endpoint: !Ref AlertEmail }
+
+  # ---------------- Audit anchor (hash stored outside DynamoDB) ----------------
+  AnchorBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      VersioningConfiguration: { Status: Enabled }
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  # ---------------- Monitoring ----------------
+  DlqAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: A report failed 5 times and landed in the dead-letter queue
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions: [{ Name: QueueName, Value: !GetAtt ReportQueueDLQ.QueueName }]
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+  ApiErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: API Lambda is throwing errors
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions: [{ Name: FunctionName, Value: !Ref ApiFunction }]
+      Statistic: Sum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 3
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+
+Outputs:
+  ApiUrl:
+    Value: !Sub 'https://${Api}.execute-api.${AWS::Region}.amazonaws.com/prod'
+  ReportsTable: { Value: !Ref ReportsTable }
+  IncidentsTable: { Value: !Ref IncidentsTable }
+  RespondersTable: { Value: !Ref RespondersTable }
+  FogTable: { Value: !Ref FogTable }
+  AuditTable: { Value: !Ref AuditTable }
+  TollTopicArn: { Value: !Ref TollTopic }
+  AmbulanceTopicArn: { Value: !Ref AmbulanceTopic }
+  PoliceTopicArn: { Value: !Ref PoliceTopic }
+  AnchorBucket: { Value: !Ref AnchorBucket }
+  ReportQueueUrl: { Value: !Ref ReportQueue }
