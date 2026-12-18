@@ -1,0 +1,677 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NAITRA — Detailed Eyewitness Reporting</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'surface': '#101827',
+        'on-surface': '#F8FAFC',
+        'on-surface-variant': '#CBD5E1',
+        'surface-container-low': '#162032',
+        'surface-container': '#1B263B',
+        'surface-container-high': '#24324B',
+        'outline': '#64748B',
+        'outline-variant': '#2D3B55',
+        'primary': '#2563EB',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#002A78',
+        'on-primary-container': '#DBE1FF',
+        'emergency': '#DC2626',
+        'on-emergency': '#FFFFFF',
+        'emergency-container': '#410002',
+        'on-emergency-container': '#FFDAD6',
+        'success': '#16A34A',
+        'on-success': '#051B0D',
+        'success-container': '#0B3D1C',
+        'on-success-container': '#BBF7D0',
+        'warning': '#F59E0B',
+        'on-warning': '#1A1000',
+        'warning-container': '#3B2300',
+        'on-warning-container': '#FDE68A',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '8px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Space Grotesk"', 'sans-serif'],
+        'headline': ['"Space Grotesk"', 'sans-serif'],
+        'title': ['"IBM Plex Sans"', 'sans-serif'],
+        'body': ['"IBM Plex Sans"', 'sans-serif'],
+        'label': ['"IBM Plex Sans"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '40px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['26px', { lineHeight: '32px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0.15px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0.3px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.5px', fontWeight: '700' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '180ms',
+        'surface-exit': '120ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&amp;family=IBM+Plex+Sans:wght@400;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;family=Noto+Sans+Devanagari:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    @keyframes wavePulse {
+      0%, 100% { transform: scaleY(0.28); }
+      50% { transform: scaleY(1); }
+    }
+    .wave-bar-active {
+      animation: wavePulse 0.7s ease-in-out infinite;
+      transform-origin: center;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-md mx-auto flex flex-col px-page-margin py-gutter-lg gap-gutter-lg" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top Tactical Bar -->
+    <header class="flex items-center justify-between gap-gutter-sm pb-gutter-sm border-b border-outline-variant">
+      <div class="flex items-center gap-gutter-sm">
+        <button type="button" onclick="goHome()" aria-label="Back to Emergency Home" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" class="inline-flex items-center justify-center min-w-[48px] min-h-[48px] rounded-md bg-surface-container text-on-surface border border-outline hover:bg-surface-container-high active:scale-[0.96] transition-transform duration-state-change">
+          <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+        </button>
+        <span data-design-text-token="title-md" class="font-headline text-title-md tracking-tight text-on-surface">NAITRA</span>
+      </div>
+
+      <div class="flex items-center gap-gutter-xs">
+        <button id="gps-pill" type="button" onclick="toggleGps()" data-component-id="chip-with-icon" data-component-type="chip" data-component-variant="with-icon" class="inline-flex items-center gap-1 min-h-[36px] px-gutter-sm rounded-md bg-success-container text-on-success-container border border-success">
+          <span id="gps-icon" class="material-symbols-outlined text-body-md" aria-hidden="true">my_location</span>
+          <span id="gps-label" data-design-text-token="mono-sm" class="font-mono text-mono-sm">NH-48</span>
+        </button>
+
+        <button id="net-pill" type="button" onclick="toggleOffline()" class="inline-flex items-center gap-1 min-h-[36px] px-gutter-sm rounded-md bg-surface-container text-on-surface-variant border border-outline-variant" title="Toggle Online / Offline queue simulation">
+          <span id="net-icon" class="material-symbols-outlined text-body-md" aria-hidden="true">wifi</span>
+          <span id="net-label" data-design-text-token="mono-sm" class="font-mono text-mono-sm">Online</span>
+        </button>
+
+        <button id="lang-toggle" type="button" onclick="toggleLanguage()" class="min-h-[36px] px-gutter-md rounded-md bg-primary-container text-on-primary-container border border-primary font-label text-label-sm">
+          <span id="lang-label" data-design-text-token="label-sm">हिन्दी</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Telemetry Progress Header -->
+    <section class="flex flex-col gap-gutter-sm" aria-label="Questionnaire progress">
+      <div class="flex items-center justify-between">
+        <span id="step-counter" data-design-text-token="mono-md" class="font-mono text-mono-md text-on-primary-container bg-primary-container border border-primary px-gutter-sm py-gutter-xs rounded-sm tabular-nums">
+          3 of 12
+        </span>
+        <button id="stop-review-btn" type="button" onclick="openReview()" class="min-h-[36px] px-gutter-md rounded-md bg-surface-container-high text-on-surface border border-outline font-label text-label-sm hover:bg-surface-container">
+          <span id="stop-review-text" data-design-text-token="label-sm">Stop and Review</span>
+        </button>
+      </div>
+      <div class="w-full h-1.5 rounded-sm bg-surface-container-high overflow-hidden" role="progressbar" aria-valuemin="1" aria-valuemax="12" aria-valuenow="3" id="progress-bar-wrap">
+        <div id="progress-fill" class="h-full bg-primary rounded-sm transition-all duration-surface-enter" style="width: 25%;"></div>
+      </div>
+    </section>
+
+    <!-- Main Wizard Area -->
+    <main id="wizard-view" class="flex-1 flex flex-col gap-gutter-lg">
+      <!-- Spoken Question Block -->
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="rounded-lg bg-surface-container border border-outline border-l-4 border-l-primary p-gutter-xl flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <span id="spoken-badge" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-primary-container bg-primary-container px-gutter-sm py-gutter-xs rounded-sm uppercase">
+            Spoken Prompt
+          </span>
+          <button type="button" onclick="repeatQuestion()" class="inline-flex items-center gap-1 min-h-[36px] px-gutter-md rounded-md bg-surface-container-high text-on-surface border border-outline-variant font-label text-label-sm hover:bg-surface-container-low">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">volume_up</span>
+            <span id="repeat-text" data-design-text-token="label-sm">Repeat</span>
+          </button>
+        </div>
+        <h1 id="question-text" data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface text-balance">
+          Where did the accident happen?
+        </h1>
+      </article>
+
+      <!-- Voice / Microphone + Waveform + Live Transcript Module -->
+      <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="rounded-lg bg-surface-container-low border border-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between gap-gutter-md">
+          <button id="mic-btn" type="button" onclick="toggleMic()" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center justify-center gap-gutter-sm min-h-[56px] px-gutter-lg rounded-lg bg-primary text-on-primary font-label text-label-lg hover:opacity-95 active:scale-[0.98] transition-transform duration-state-change shrink-0">
+            <span id="mic-icon" class="material-symbols-outlined" aria-hidden="true">mic</span>
+            <span id="mic-label" data-design-text-token="label-lg">Tap to Speak</span>
+          </button>
+
+          <div id="waveform" class="flex-1 flex items-center justify-center gap-1.5 h-10 px-gutter-sm" aria-label="Audio waveform">
+            <span class="w-1.5 h-3 rounded-sm bg-primary-container transition-transform"></span>
+            <span class="w-1.5 h-6 rounded-sm bg-primary-container transition-transform"></span>
+            <span class="w-1.5 h-8 rounded-sm bg-primary-container transition-transform"></span>
+            <span class="w-1.5 h-5 rounded-sm bg-primary-container transition-transform"></span>
+            <span class="w-1.5 h-9 rounded-sm bg-primary-container transition-transform"></span>
+            <span class="w-1.5 h-6 rounded-sm bg-primary-container transition-transform"></span>
+            <span class="w-1.5 h-4 rounded-sm bg-primary-container transition-transform"></span>
+          </div>
+        </div>
+
+        <div class="rounded-md bg-surface-container border border-outline-variant p-gutter-md flex items-start justify-between gap-gutter-sm">
+          <div class="flex flex-col gap-gutter-xs flex-1">
+            <span id="transcript-status" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant uppercase">
+              Live transcript
+            </span>
+            <p id="transcript-text" data-design-text-token="body-md" class="font-body text-body-md text-on-surface">
+              Tap microphone or choose a quick answer below.
+            </p>
+          </div>
+          <button type="button" onclick="focusManualInput()" class="inline-flex items-center gap-1 min-h-[36px] px-gutter-sm rounded-md bg-surface-container-high text-on-surface border border-outline-variant font-label text-label-sm shrink-0">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">edit</span>
+            <span id="edit-text" data-design-text-token="label-sm">Edit</span>
+          </button>
+        </div>
+      </article>
+
+      <!-- Quick-Answer Chips -->
+      <section class="flex flex-col gap-gutter-sm" aria-label="Quick answers">
+        <span id="quick-label" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant uppercase">
+          Quick answers
+        </span>
+        <div id="chips-container" class="flex flex-col gap-gutter-sm"></div>
+      </section>
+
+      <!-- Manual Text Input -->
+      <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-gutter-xs w-full">
+        <span id="manual-label" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant uppercase">Or type manually</span>
+        <div class="flex items-center gap-gutter-sm">
+          <input id="manual-input" type="text" placeholder="Type short answer..." class="flex-1 min-h-[56px] px-gutter-lg py-gutter-md rounded-lg bg-surface-container-low text-on-surface placeholder:text-on-surface-variant border border-outline focus:border-primary focus:ring-2 focus:ring-primary font-body text-body-lg">
+          <button type="button" onclick="saveManualAnswer()" class="min-h-[56px] px-gutter-lg rounded-lg bg-primary text-on-primary font-label text-label-lg shrink-0">
+            <span id="next-btn-text" data-design-text-token="label-lg">Next</span>
+          </button>
+        </div>
+      </label>
+
+      <!-- Bottom Wizard Controls -->
+      <div class="grid grid-cols-3 gap-gutter-sm pt-gutter-xs">
+        <button id="prev-btn" type="button" onclick="prevQuestion()" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="min-h-[56px] px-gutter-sm rounded-lg bg-surface-container-high text-on-surface border border-outline font-label text-label-sm hover:bg-surface-container">
+          <span id="prev-text" data-design-text-token="label-sm">Previous</span>
+        </button>
+        <button type="button" onclick="answerDontKnow()" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="min-h-[56px] px-gutter-sm rounded-lg bg-surface-container-high text-on-surface border border-outline font-label text-label-sm hover:bg-surface-container">
+          <span id="dontknow-text" data-design-text-token="label-sm">Don&#39;t Know</span>
+        </button>
+        <button type="button" onclick="skipQuestion()" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="min-h-[56px] px-gutter-sm rounded-lg bg-surface-container-high text-on-surface border border-outline font-label text-label-sm hover:bg-surface-container">
+          <span id="skip-text" data-design-text-token="label-sm">Skip</span>
+        </button>
+      </div>
+    </main>
+
+    <!-- Review & Submit Panel -->
+    <section id="review-view" hidden class="flex-1 flex flex-col justify-between gap-gutter-lg">
+      <div class="flex flex-col gap-gutter-md">
+        <h2 id="review-heading" data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">
+          Review Eyewitness Report
+        </h2>
+        <p id="review-sub" data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">
+          Your answers are ready to submit to the highway coordination desk.
+        </p>
+        <div id="review-list" class="flex flex-col gap-gutter-sm"></div>
+      </div>
+
+      <div class="flex flex-col gap-gutter-sm">
+        <button type="button" onclick="submitReport()" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full min-h-[56px] rounded-lg bg-primary text-on-primary font-label text-label-lg">
+          <span id="submit-final-text" data-design-text-token="label-lg">Submit Eyewitness Report</span>
+        </button>
+        <button type="button" onclick="closeReview()" class="w-full min-h-[56px] rounded-lg bg-surface-container-high text-on-surface border border-outline font-label text-label-lg">
+          <span id="resume-text" data-design-text-token="label-lg">Back to Questions</span>
+        </button>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    const questions = [
+      {
+        en: "Are you currently in a safe spot off the road?",
+        hi: "क्या आप अभी सड़क से दूर सुरक्षित स्थान पर हैं?",
+        chipsEn: ["Yes, I am safe", "Moving to shoulder", "I don't know"],
+        chipsHi: ["हाँ, मैं सुरक्षित हूँ", "किनारे जा रहा हूँ", "मुझे नहीं पता"],
+        voiceEn: "Yes, I pulled over to the service lane.",
+        voiceHi: "हाँ, मैं सर्विस लेन में सुरक्षित खड़ा हूँ।"
+      },
+      {
+        en: "Which highway or expressway are you on?",
+        hi: "आप किस राजमार्ग या एक्सप्रेसवे पर हैं?",
+        chipsEn: ["NH-48 (Delhi-Jaipur)", "Yamuna Expressway", "I don't know"],
+        chipsHi: ["NH-48 (दिल्ली-जयपुर)", "यमुना एक्सप्रेसवे", "मुझे नहीं पता"],
+        voiceEn: "I am on NH-48 heading towards Jaipur.",
+        voiceHi: "मैं जयपुर की ओर जाने वाले NH-48 पर हूँ।"
+      },
+      {
+        en: "Where did the accident happen?",
+        hi: "दुर्घटना कहाँ हुई है?",
+        chipsEn: ["Near a toll plaza", "Near a highway milestone", "I don't know"],
+        chipsHi: ["टोल प्लाज़ा के पास", "हाईवे माइलस्टोन के पास", "मुझे नहीं पता"],
+        voiceEn: "Near the Kherki Daula toll plaza, about 500 meters ahead.",
+        voiceHi: "खेरकी दौला टोल प्लाज़ा के पास, लगभग 500 मीटर आगे।"
+      },
+      {
+        en: "Which direction of traffic is affected?",
+        hi: "यातायात की कौन सी दिशा प्रभावित है?",
+        chipsEn: ["Northbound / Towards City", "Southbound / Outbound", "Both directions"],
+        chipsHi: ["शहर की ओर", "बाहर जाने वाली लेन", "दोनों दिशाएँ"],
+        voiceEn: "The outbound lanes towards Manesar are blocked.",
+        voiceHi: "मानेसर की ओर जाने वाली लेन बंद है।"
+      },
+      {
+        en: "How many vehicles are involved?",
+        hi: "कितने वाहन शामिल हैं?",
+        chipsEn: ["1 vehicle", "2 vehicles", "3 or more vehicles"],
+        chipsHi: ["1 वाहन", "2 वाहन", "3 या अधिक वाहन"],
+        voiceEn: "Two trucks and one passenger car.",
+        voiceHi: "दो ट्रक और एक कार शामिल हैं।"
+      },
+      {
+        en: "What types of vehicles are involved?",
+        hi: "किस प्रकार के वाहन दुर्घटनाग्रस्त हुए हैं?",
+        chipsEn: ["Car / SUV", "Truck / Bus", "Two-wheeler"],
+        chipsHi: ["कार / SUV", "ट्रक / बस", "दोपहिया वाहन"],
+        voiceEn: "A commercial truck and a white sedan.",
+        voiceHi: "एक ट्रक और एक सफेद कार।"
+      },
+      {
+        en: "Do you see anyone injured or trapped?",
+        hi: "क्या कोई घायल या वाहन में फंसा हुआ दिख रहा है?",
+        chipsEn: ["Yes, trapped inside", "Yes, visible injuries", "No / Unsure"],
+        chipsHi: ["हाँ, अंदर फंसे हैं", "हाँ, चोट लगी है", "नहीं / पक्का नहीं"],
+        voiceEn: "The driver in the car appears trapped.",
+        voiceHi: "कार का चालक अंदर फंसा हुआ लग रहा है।"
+      },
+      {
+        en: "Is there any fire, smoke, or fuel leak?",
+        hi: "क्या आग, धुआँ या ईंधन रिसाव दिखाई दे रहा है?",
+        chipsEn: ["Smoke / Fire visible", "Fuel leaking", "None visible"],
+        chipsHi: ["धुआँ / आग दिख रही है", "ईंधन रिस रहा है", "कोई नहीं"],
+        voiceEn: "White smoke is coming from the engine.",
+        voiceHi: "इंजन से सफेद धुआँ निकल रहा है।"
+      },
+      {
+        en: "What are the visibility and fog conditions?",
+        hi: "कोहरे और दृश्यता की स्थिति कैसी है?",
+        chipsEn: ["Dense fog (< 20m)", "Moderate fog / Rain", "Clear visibility"],
+        chipsHi: ["घना कोहरा (< 20m)", "हल्का कोहरा / बारिश", "साफ दृश्यता"],
+        voiceEn: "Very dense fog, visibility is under 15 meters.",
+        voiceHi: "बहुत घना कोहरा है, 15 मीटर से कम दिखाई दे रहा है।"
+      },
+      {
+        en: "Are highway lanes blocked right now?",
+        hi: "क्या अभी राजमार्ग की लेन अवरुद्ध हैं?",
+        chipsEn: ["All lanes blocked", "One lane blocked", "Shoulder only"],
+        chipsHi: ["सभी लेन बंद", "एक लेन बंद", "केवल किनारा"],
+        voiceEn: "Two lanes are completely blocked.",
+        voiceHi: "दो लेन पूरी तरह बंद हैं।"
+      },
+      {
+        en: "Are hazard lights or warning cones placed?",
+        hi: "क्या चेतावनी लाइट या कोन लगाए गए हैं?",
+        chipsEn: ["Yes, lights on", "No warning signs", "I don't know"],
+        chipsHi: ["हाँ, लाइट चालू हैं", "कोई संकेत नहीं", "मुझे नहीं पता"],
+        voiceEn: "No warning cones yet, fog makes it hard to see.",
+        voiceHi: "अभी कोई चेतावनी संकेत नहीं है।"
+      },
+      {
+        en: "Any additional landmark or detail for responders?",
+        hi: "बचाव दल के लिए कोई अतिरिक्त पहचान या विवरण?",
+        chipsEn: ["Near flyover / bridge", "Near petrol pump", "Nothing else"],
+        chipsHi: ["फ्लाईओवर / पुल के पास", "पेट्रोल पंप के पास", "कुछ और नहीं"],
+        voiceEn: "Right before the Manesar flyover exit.",
+        voiceHi: "मानेसर फ्लाईओवर निकास से ठीक पहले।"
+      }
+    ];
+
+    const uiText = {
+      en: {
+        of: "of",
+        stopReview: "Stop and Review",
+        spokenPrompt: "Spoken Prompt",
+        repeat: "Repeat",
+        tapSpeak: "Tap to Speak",
+        listening: "Listening...",
+        liveTranscript: "Live transcript",
+        transcriptIdle: "Tap microphone or choose a quick answer below.",
+        edit: "Edit",
+        quickLabel: "Quick answers",
+        manualLabel: "Or type manually",
+        manualPlaceholder: "Type short answer...",
+        next: "Next",
+        prev: "Previous",
+        dontKnow: "Don't Know",
+        skip: "Skip",
+        reviewHeading: "Review Eyewitness Report",
+        reviewSub: "Your answers are ready to submit to the highway coordination desk.",
+        submitFinal: "Submit Eyewitness Report",
+        backQuestions: "Back to Questions",
+        langBtn: "हिन्दी",
+        online: "Online",
+        offline: "Offline",
+        gpsOk: "NH-48",
+        gpsDenied: "GPS Off"
+      },
+      hi: {
+        of: "/",
+        stopReview: "रोकें और समीक्षा करें",
+        spokenPrompt: "बोला गया प्रश्न",
+        repeat: "दोहराएं",
+        tapSpeak: "बोलने के लिए टैप करें",
+        listening: "सुन रहा है...",
+        liveTranscript: "लाइव ट्रांसक्रिप्ट",
+        transcriptIdle: "माइक टैप करें या नीचे से त्वरित उत्तर चुनें।",
+        edit: "संपादित करें",
+        quickLabel: "त्वरित उत्तर",
+        manualLabel: "या स्वयं लिखें",
+        manualPlaceholder: "संक्षिप्त उत्तर लिखें...",
+        next: "आगे",
+        prev: "पिछला",
+        dontKnow: "नहीं पता",
+        skip: "छोड़ें",
+        reviewHeading: "प्रत्यक्षदर्शी रिपोर्ट की समीक्षा",
+        reviewSub: "आपके उत्तर राजमार्ग समन्वय केंद्र को भेजने के लिए तैयार हैं।",
+        submitFinal: "रिपोर्ट सबमिट करें",
+        backQuestions: "प्रश्नों पर लौटें",
+        langBtn: "English",
+        online: "ऑनलाइन",
+        offline: "ऑफ़लाइन",
+        gpsOk: "NH-48",
+        gpsDenied: "GPS बंद"
+      }
+    };
+
+    const params = new URLSearchParams(window.location.search);
+    let currentLang = params.get("lang") === "hi" ? "hi" : "en";
+    let gpsDenied = params.get("gps") === "denied";
+    let isOffline = params.get("offline") === "1";
+    let currentIndex = 2; // Start on Question 3 of 12 ("Where did the accident happen?")
+    let isListening = false;
+    const answers = {};
+
+    function render() {
+      const t = uiText[currentLang];
+      const q = questions[currentIndex];
+      document.documentElement.lang = currentLang;
+
+      document.getElementById("step-counter").textContent = `${currentIndex + 1} ${t.of} ${questions.length}`;
+      const pct = Math.round(((currentIndex + 1) / questions.length) * 100);
+      document.getElementById("progress-fill").style.width = pct + "%";
+      document.getElementById("progress-bar-wrap").setAttribute("aria-valuenow", String(currentIndex + 1));
+
+      document.getElementById("stop-review-text").textContent = t.stopReview;
+      document.getElementById("spoken-badge").textContent = t.spokenPrompt;
+      document.getElementById("repeat-text").textContent = t.repeat;
+      document.getElementById("question-text").textContent = currentLang === "hi" ? q.hi : q.en;
+
+      document.getElementById("mic-label").textContent = isListening ? t.listening : t.tapSpeak;
+      document.getElementById("transcript-status").textContent = isListening ? t.listening : t.liveTranscript;
+      document.getElementById("edit-text").textContent = t.edit;
+      document.getElementById("quick-label").textContent = t.quickLabel;
+      document.getElementById("manual-label").textContent = t.manualLabel;
+      document.getElementById("manual-input").placeholder = t.manualPlaceholder;
+      document.getElementById("next-btn-text").textContent = t.next;
+      document.getElementById("prev-text").textContent = t.prev;
+      document.getElementById("dontknow-text").textContent = t.dontKnow;
+      document.getElementById("skip-text").textContent = t.skip;
+      document.getElementById("lang-label").textContent = t.langBtn;
+
+      document.getElementById("review-heading").textContent = t.reviewHeading;
+      document.getElementById("review-sub").textContent = t.reviewSub;
+      document.getElementById("submit-final-text").textContent = t.submitFinal;
+      document.getElementById("resume-text").textContent = t.backQuestions;
+
+      // Transcript text
+      const transcriptEl = document.getElementById("transcript-text");
+      if (isListening) {
+        transcriptEl.textContent = currentLang === "hi" ? `"${q.voiceHi}"` : `"${q.voiceEn}"`;
+      } else if (answers[currentIndex]) {
+        transcriptEl.textContent = answers[currentIndex];
+      } else {
+        transcriptEl.textContent = t.transcriptIdle;
+      }
+
+      // Mic & Waveform state
+      const micBtn = document.getElementById("mic-btn");
+      const micIcon = document.getElementById("mic-icon");
+      const bars = document.querySelectorAll("#waveform span");
+      if (isListening) {
+        micBtn.className = "inline-flex items-center justify-center gap-gutter-sm min-h-[56px] px-gutter-lg rounded-lg bg-emergency text-on-emergency font-label text-label-lg hover:opacity-95 active:scale-[0.98] transition-transform duration-state-change shrink-0";
+        micIcon.textContent = "graphic_eq";
+        bars.forEach((bar, i) => {
+          bar.classList.add("wave-bar-active");
+          bar.classList.remove("bg-primary-container");
+          bar.classList.add("bg-primary");
+          bar.style.animationDelay = (i * 0.09) + "s";
+        });
+      } else {
+        micBtn.className = "inline-flex items-center justify-center gap-gutter-sm min-h-[56px] px-gutter-lg rounded-lg bg-primary text-on-primary font-label text-label-lg hover:opacity-95 active:scale-[0.98] transition-transform duration-state-change shrink-0";
+        micIcon.textContent = "mic";
+        bars.forEach((bar) => {
+          bar.classList.remove("wave-bar-active", "bg-primary");
+          bar.classList.add("bg-primary-container");
+          bar.style.animationDelay = "0s";
+        });
+      }
+
+      // Quick-answer chips
+      const chips = currentLang === "hi" ? q.chipsHi : q.chipsEn;
+      const container = document.getElementById("chips-container");
+      container.innerHTML = "";
+      chips.forEach((chipText) => {
+        const selected = answers[currentIndex] === chipText;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.setAttribute("data-component-id", selected ? "chip-filter-selected" : "chip-action");
+        btn.setAttribute("data-component-type", "chip");
+        btn.setAttribute("data-component-variant", selected ? "filter" : "action");
+        btn.setAttribute("aria-pressed", selected ? "true" : "false");
+        btn.className = selected
+          ? "w-full min-h-[56px] px-gutter-lg py-gutter-md rounded-lg bg-primary text-on-primary border-2 border-primary flex items-center justify-between text-left transition-colors duration-state-change"
+          : "w-full min-h-[56px] px-gutter-lg py-gutter-md rounded-lg bg-surface-container text-on-surface border border-outline hover:bg-surface-container-high flex items-center justify-between text-left transition-colors duration-state-change";
+        btn.innerHTML = `<span data-design-text-token="title-md" class="font-title text-title-md">${chipText}</span>` +
+          (selected ? `<span class="material-symbols-outlined text-title-lg" aria-hidden="true">check_circle</span>` : "");
+        btn.onclick = () => selectChip(chipText);
+        container.appendChild(btn);
+      });
+
+      // GPS & Network pills
+      const gpsPill = document.getElementById("gps-pill");
+      const gpsIcon = document.getElementById("gps-icon");
+      const gpsLabel = document.getElementById("gps-label");
+      if (gpsDenied) {
+        gpsPill.className = "inline-flex items-center gap-1 min-h-[36px] px-gutter-sm rounded-md bg-warning-container text-on-warning-container border border-warning";
+        gpsIcon.textContent = "location_off";
+        gpsLabel.textContent = t.gpsDenied;
+      } else {
+        gpsPill.className = "inline-flex items-center gap-1 min-h-[36px] px-gutter-sm rounded-md bg-success-container text-on-success-container border border-success";
+        gpsIcon.textContent = "my_location";
+        gpsLabel.textContent = t.gpsOk;
+      }
+
+      const netPill = document.getElementById("net-pill");
+      const netIcon = document.getElementById("net-icon");
+      const netLabel = document.getElementById("net-label");
+      if (isOffline) {
+        netPill.className = "inline-flex items-center gap-1 min-h-[36px] px-gutter-sm rounded-md bg-warning-container text-on-warning-container border border-warning";
+        netIcon.textContent = "cloud_off";
+        netLabel.textContent = t.offline;
+      } else {
+        netPill.className = "inline-flex items-center gap-1 min-h-[36px] px-gutter-sm rounded-md bg-surface-container text-on-surface-variant border border-outline-variant";
+        netIcon.textContent = "wifi";
+        netLabel.textContent = t.online;
+      }
+
+      document.getElementById("prev-btn").disabled = currentIndex === 0;
+      document.getElementById("prev-btn").style.opacity = currentIndex === 0 ? "0.4" : "1";
+    }
+
+    function selectChip(text) {
+      isListening = false;
+      answers[currentIndex] = text;
+      advanceOrReview();
+    }
+
+    function saveManualAnswer() {
+      const val = document.getElementById("manual-input").value.trim();
+      if (val) {
+        answers[currentIndex] = val;
+        document.getElementById("manual-input").value = "";
+      }
+      isListening = false;
+      advanceOrReview();
+    }
+
+    function toggleMic() {
+      isListening = !isListening;
+      if (!isListening) {
+        const q = questions[currentIndex];
+        answers[currentIndex] = currentLang === "hi" ? q.voiceHi : q.voiceEn;
+      }
+      render();
+    }
+
+    function repeatQuestion() {
+      const card = document.getElementById("question-text");
+      card.style.opacity = "0.5";
+      setTimeout(() => { card.style.opacity = "1"; }, 180);
+    }
+
+    function focusManualInput() {
+      const input = document.getElementById("manual-input");
+      if (answers[currentIndex]) {
+        input.value = answers[currentIndex];
+      }
+      input.focus();
+    }
+
+    function prevQuestion() {
+      if (currentIndex > 0) {
+        isListening = false;
+        currentIndex--;
+        render();
+      }
+    }
+
+    function answerDontKnow() {
+      isListening = false;
+      answers[currentIndex] = uiText[currentLang].dontKnow;
+      advanceOrReview();
+    }
+
+    function skipQuestion() {
+      isListening = false;
+      advanceOrReview();
+    }
+
+    function advanceOrReview() {
+      if (currentIndex < questions.length - 1) {
+        currentIndex++;
+        render();
+      } else {
+        openReview();
+      }
+    }
+
+    function openReview() {
+      isListening = false;
+      document.getElementById("wizard-view").hidden = true;
+      document.getElementById("review-view").hidden = false;
+      const list = document.getElementById("review-list");
+      list.innerHTML = "";
+      const answeredIndices = Object.keys(answers);
+      if (answeredIndices.length === 0) {
+        list.innerHTML = `<div class="rounded-xl bg-surface-container border border-outline-variant p-gutter-lg text-body-md text-on-surface-variant">${currentLang === "hi" ? "कोई उत्तर दर्ज नहीं किया गया (आप फिर भी सबमिट कर सकते हैं)" : "No questions answered yet (you can still submit now)."}</div>`;
+      } else {
+        answeredIndices.slice(0, 5).forEach((idx) => {
+          const item = document.createElement("div");
+          item.className = "rounded-xl bg-surface-container border border-outline-variant p-gutter-md flex flex-col gap-gutter-xs";
+          const qText = currentLang === "hi" ? questions[idx].hi : questions[idx].en;
+          item.innerHTML = `<span class="text-label-sm text-on-surface-variant">Q${Number(idx) + 1}: ${qText}</span><span class="text-title-md text-on-surface">${answers[idx]}</span>`;
+          list.appendChild(item);
+        });
+      }
+    }
+
+    function closeReview() {
+      document.getElementById("review-view").hidden = true;
+      document.getElementById("wizard-view").hidden = false;
+      render();
+    }
+
+    function submitReport() {
+      const answeredCount = Object.keys(answers).length;
+      const q = new URLSearchParams({
+        lang: currentLang,
+        mode: "eyewitness",
+        gps: gpsDenied ? "denied" : "ok",
+        offline: isOffline ? "1" : "0",
+        answered: String(answeredCount)
+      });
+      window.location.href = "../submission-result/SubmissionResult.html?" + q.toString();
+    }
+
+    function toggleLanguage() {
+      currentLang = currentLang === "en" ? "hi" : "en";
+      render();
+    }
+
+    function toggleGps() {
+      gpsDenied = !gpsDenied;
+      render();
+    }
+
+    function toggleOffline() {
+      isOffline = !isOffline;
+      render();
+    }
+
+    function goHome() {
+      const q = new URLSearchParams({ lang: currentLang, gps: gpsDenied ? "denied" : "ok" });
+      window.location.href = "../emergency-home/EmergencyHome.html?" + q.toString();
+    }
+
+    render();
+  </script>
+
+
+</body></html>

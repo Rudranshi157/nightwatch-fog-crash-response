@@ -1,0 +1,332 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NAITRA — Submission Result (Minimalist Tech)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'surface': '#F8FAFC',
+            'on-surface': '#0F172A',
+            'on-surface-variant': '#475569',
+            'surface-container-low': '#FFFFFF',
+            'surface-container': '#F1F5F9',
+            'surface-container-high': '#E2E8F0',
+            'outline': '#94A3B8',
+            'outline-variant': '#CBD5E1',
+            'primary': '#0055D4',
+            'on-primary': '#FFFFFF',
+            'primary-container': '#DBEAFE',
+            'on-primary-container': '#1E3A8A',
+            'emergency': '#DC2626',
+            'on-emergency': '#FFFFFF',
+            'emergency-container': '#FEE2E2',
+            'on-emergency-container': '#991B1B',
+            'success': '#16A34A',
+            'success-container': '#DCFCE7',
+            'on-success-container': '#14532D',
+            'warning': '#D97706',
+            'on-warning': '#FFFFFF',
+            'warning-container': '#FEF3C7',
+            'on-warning-container': '#78350F',
+          },
+          fontFamily: {
+            'headline': ['"Outfit"', 'sans-serif'],
+            'title': ['"Inter"', 'sans-serif'],
+            'body': ['"Inter"', 'sans-serif'],
+            'label': ['"Inter"', 'sans-serif'],
+            'mono': ['"JetBrains Mono"', 'monospace'],
+          },
+          fontSize: {
+            'display-lg': ['36px', { lineHeight: '40px', letterSpacing: '-0.75px', fontWeight: '700' }],
+            'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.4px', fontWeight: '700' }],
+            'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+            'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '400' }],
+            'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0.3px', fontWeight: '700' }],
+            'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '700' }],
+            'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+            'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '500' }],
+          },
+          spacing: {
+            'gutter-xs': '4px',
+            'gutter-sm': '8px',
+            'gutter-md': '12px',
+            'gutter-lg': '16px',
+            'gutter-xl': '24px',
+            'page-margin': '16px',
+          },
+          borderRadius: {
+            'sm': '4px',
+            'md': '8px',
+            'lg': '12px',
+            'xl': '16px',
+            'full': '9999px',
+          },
+          transitionDuration: {
+            'state-change': '100ms',
+          },
+        },
+      },
+    };
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&amp;family=Inter:wght@400;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;family=Noto+Sans+Devanagari:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .tech-canvas {
+      background-image:
+        radial-gradient(at 15% 8%, rgba(0, 85, 212, 0.06) 0px, transparent 52%),
+        radial-gradient(at 88% 85%, rgba(220, 38, 38, 0.04) 0px, transparent 50%);
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface tech-canvas text-on-surface font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-md mx-auto flex flex-col justify-between px-page-margin py-gutter-lg gap-gutter-lg" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Frosted Glass Minimalist Tech Header -->
+    <header class="flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm rounded-xl bg-surface-container-low/80 backdrop-blur-md border border-outline-variant/80 shadow-sm">
+      <div class="flex items-center gap-gutter-sm">
+        <div class="w-9 h-9 rounded-lg bg-surface-container/90 border border-outline-variant flex items-center justify-center shrink-0" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M12 2.5L4.5 5.8V11.6C4.5 16.6 7.7 21.1 12 22.5C16.3 21.1 19.5 16.6 19.5 11.6V5.8L12 2.5Z" stroke="#0F172A" stroke-width="1.5" stroke-linejoin="round"></path>
+            <circle cx="12" cy="12" r="2.25" fill="#DC2626"></circle>
+            <path d="M8.5 8.8C9.4 7.9 10.6 7.4 12 7.4C13.4 7.4 14.6 7.9 15.5 8.8" stroke="#0055D4" stroke-width="1.5" stroke-linecap="round"></path>
+          </svg>
+        </div>
+        <div class="flex flex-col">
+          <span class="font-headline text-title-md tracking-tight text-on-surface leading-none">NAITRA</span>
+          <span class="font-mono text-mono-sm text-on-surface-variant">STATUS // RECEIPT</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-gutter-xs">
+        <button id="sim-offline-btn" type="button" onclick="toggleOffline()" class="inline-flex items-center gap-1 min-h-[36px] px-gutter-md rounded-full bg-surface-container text-on-surface-variant border border-outline-variant font-label text-label-sm">
+          <span id="net-icon" class="material-symbols-outlined text-body-md" aria-hidden="true">wifi</span>
+          <span id="net-label">Online</span>
+        </button>
+
+        <button type="button" onclick="toggleLanguage()" class="min-h-[36px] px-gutter-md rounded-full bg-primary-container text-on-primary-container border border-primary/30 font-label text-label-sm">
+          <span id="lang-label">हिन्दी</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Result Area -->
+    <main class="flex-1 flex flex-col justify-center gap-gutter-lg">
+
+      <!-- Successful Submission Visual + Message -->
+      <div class="flex flex-col items-center text-center gap-gutter-md">
+        <div id="status-circle" class="w-20 h-20 rounded-full bg-success-container/90 backdrop-blur-sm text-on-success-container border-2 border-success flex items-center justify-center shadow-sm">
+          <span id="status-icon" class="material-symbols-outlined text-display-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+        </div>
+
+        <h1 id="result-heading" class="font-headline text-headline-lg text-on-surface text-balance">
+          Your report has been received.
+        </h1>
+        <p id="result-sub" class="font-body text-body-md text-on-surface-variant text-pretty max-w-prose">
+          An emergency coordinator will review this incident before dispatching response teams.
+        </p>
+      </div>
+
+      <!-- Offline Queue Banner (Shown when offline=1) -->
+      <div id="offline-banner" hidden role="region" aria-label="Offline queue banner" data-component-id="banner-warning" data-component-type="banner" data-component-variant="warning" class="rounded-xl bg-warning-container/90 backdrop-blur-sm text-on-warning-container border border-warning/40 p-gutter-lg flex items-start justify-between gap-gutter-md">
+        <div class="flex items-start gap-gutter-md">
+          <span class="material-symbols-outlined shrink-0 mt-0.5" aria-hidden="true">cloud_off</span>
+          <div class="flex flex-col gap-gutter-xs">
+            <h2 id="offline-title" class="font-title text-title-md">
+              Report saved locally. Waiting for network connection.
+            </h2>
+            <p id="retry-status" class="font-mono text-mono-sm tabular-nums">
+              Retry 1 of 3 • Auto-retry in 12s
+            </p>
+          </div>
+        </div>
+        <button type="button" onclick="retryNow()" class="min-h-[40px] px-gutter-md rounded-lg bg-warning text-on-warning font-label text-label-sm shrink-0">
+          <span id="retry-btn-text">Retry</span>
+        </button>
+      </div>
+
+      <!-- Submission Status Glass Card -->
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="rounded-xl bg-surface-container-low/85 backdrop-blur-md border border-outline-variant shadow-sm p-gutter-xl flex flex-col gap-gutter-md">
+        <header class="flex items-center justify-between gap-gutter-sm pb-gutter-sm border-b border-outline-variant">
+          <span id="card-title" class="font-title text-title-md text-on-surface flex-1 truncate">
+            Submission Details
+          </span>
+          <span class="font-mono text-mono-sm px-gutter-sm py-gutter-xs rounded-full bg-warning-container text-on-warning-container border border-warning/30 shrink-0">
+            PENDING_APPROVAL
+          </span>
+        </header>
+
+        <dl class="grid grid-cols-2 gap-y-gutter-md gap-x-gutter-sm">
+          <div class="flex flex-col gap-gutter-xs">
+            <dt id="lbl-report-id" class="font-label text-label-sm text-on-surface-variant">Report ID</dt>
+            <dd class="font-mono text-mono-md text-on-surface tabular-nums">NT-RPT-84920</dd>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <dt id="lbl-incident-id" class="font-label text-label-sm text-on-surface-variant">Incident ID</dt>
+            <dd class="font-mono text-mono-md text-on-surface tabular-nums">INC-NH48-0419</dd>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <dt id="lbl-source" class="font-label text-label-sm text-on-surface-variant">Report Type</dt>
+            <dd id="val-source" class="font-body text-body-md text-on-surface">Quick Victim SOS</dd>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <dt id="lbl-timestamp" class="font-label text-label-sm text-on-surface-variant">Timestamp</dt>
+            <dd class="font-mono text-mono-sm text-on-surface tabular-nums">16 Dec 2026, 22:49</dd>
+          </div>
+
+          <div class="col-span-2 flex flex-col gap-gutter-xs pt-gutter-xs border-t border-outline-variant">
+            <dt id="lbl-location" class="font-label text-label-sm text-on-surface-variant">Location &amp; Context</dt>
+            <dd id="val-location" class="font-body text-body-md text-on-surface">NH-48 Manesar • 0 optional questions answered</dd>
+          </div>
+        </dl>
+      </article>
+    </main>
+
+    <!-- Return to Emergency Home -->
+    <footer class="pt-gutter-sm">
+      <button type="button" onclick="returnHome()" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full min-h-[56px] rounded-xl bg-primary text-on-primary shadow-sm font-label text-label-lg hover:opacity-95 active:scale-[0.98] transition-transform duration-state-change">
+        <span id="return-home-text">Return to Emergency Home</span>
+      </button>
+    </footer>
+
+  </div>
+
+  <script>
+    const uiText = {
+      en: {
+        onlineHeading: "Your report has been received.",
+        offlineHeading: "Report saved locally. Waiting for network connection.",
+        onlineSub: "An emergency coordinator will review this incident before dispatching response teams.",
+        offlineSub: "Keep your phone on if safe. Your report will upload automatically when signal returns.",
+        offlineTitle: "Report saved locally. Waiting for network connection.",
+        retryStatus: "Retry 1 of 3 • Auto-retry in 12s",
+        retryBtn: "Retry",
+        cardTitle: "Submission Details",
+        lblReportId: "Report ID",
+        lblIncidentId: "Incident ID",
+        lblSource: "Report Type",
+        lblTimestamp: "Timestamp",
+        lblLocation: "Location & Context",
+        modeSos: "Quick Victim SOS",
+        modeEye: "Eyewitness Report",
+        answeredWord: "questions answered",
+        returnHome: "Return to Emergency Home",
+        langBtn: "हिन्दी",
+        online: "Online",
+        offline: "Offline"
+      },
+      hi: {
+        onlineHeading: "आपकी रिपोर्ट प्राप्त हो गई है।",
+        offlineHeading: "रिपोर्ट स्थानीय रूप से सहेजी गई है। नेटवर्क कनेक्शन की प्रतीक्षा है।",
+        onlineSub: "बचाव दल भेजने से पहले एक आपातकालीन समन्वयक इस घटना की समीक्षा करेगा।",
+        offlineSub: "सुरक्षित होने पर फ़ोन चालू रखें। नेटवर्क आने पर रिपोर्ट अपने आप अपलोड हो जाएगी।",
+        offlineTitle: "रिपोर्ट स्थानीय रूप से सहेजी गई है। नेटवर्क कनेक्शन की प्रतीक्षा है।",
+        retryStatus: "पुनः प्रयास 1 / 3 • 12 सेकंड में",
+        retryBtn: "पुनः प्रयास",
+        cardTitle: "सबमिशन विवरण",
+        lblReportId: "रिपोर्ट आईडी",
+        lblIncidentId: "घटना आईडी",
+        lblSource: "रिपोर्ट प्रकार",
+        lblTimestamp: "समय",
+        lblLocation: "स्थान और विवरण",
+        modeSos: "त्वरित पीड़ित SOS",
+        modeEye: "प्रत्यक्षदर्शी रिपोर्ट",
+        answeredWord: "प्रश्नों के उत्तर दिए गए",
+        returnHome: "आपातकालीन होम पर लौटें",
+        langBtn: "English",
+        online: "ऑनलाइन",
+        offline: "ऑफ़लाइन"
+      }
+    };
+
+    const params = new URLSearchParams(window.location.search);
+    let currentLang = params.get("lang") === "hi" ? "hi" : "en";
+    const mode = params.get("mode") === "eyewitness" ? "eyewitness" : "sos";
+    let isOffline = params.get("offline") === "1";
+    const answered = params.get("answered") || "0";
+    const loc = params.get("loc") || "NH-48 Manesar";
+
+    function render() {
+      const t = uiText[currentLang];
+      document.documentElement.lang = currentLang;
+
+      const circle = document.getElementById("status-circle");
+      const icon = document.getElementById("status-icon");
+      const heading = document.getElementById("result-heading");
+      const sub = document.getElementById("result-sub");
+      const banner = document.getElementById("offline-banner");
+
+      if (isOffline) {
+        circle.className = "w-20 h-20 rounded-full bg-warning-container/90 backdrop-blur-sm text-on-warning-container border-2 border-warning flex items-center justify-center shadow-sm";
+        icon.textContent = "schedule_send";
+        heading.textContent = t.offlineHeading;
+        sub.textContent = t.offlineSub;
+        banner.hidden = false;
+      } else {
+        circle.className = "w-20 h-20 rounded-full bg-success-container/90 backdrop-blur-sm text-on-success-container border-2 border-success flex items-center justify-center shadow-sm";
+        icon.textContent = "check_circle";
+        heading.textContent = t.onlineHeading;
+        sub.textContent = t.onlineSub;
+        banner.hidden = true;
+      }
+
+      document.getElementById("offline-title").textContent = t.offlineTitle;
+      document.getElementById("retry-status").textContent = t.retryStatus;
+      document.getElementById("retry-btn-text").textContent = t.retryBtn;
+      document.getElementById("card-title").textContent = t.cardTitle;
+      document.getElementById("lbl-report-id").textContent = t.lblReportId;
+      document.getElementById("lbl-incident-id").textContent = t.lblIncidentId;
+      document.getElementById("lbl-source").textContent = t.lblSource;
+      document.getElementById("lbl-timestamp").textContent = t.lblTimestamp;
+      document.getElementById("lbl-location").textContent = t.lblLocation;
+      document.getElementById("val-source").textContent = mode === "sos" ? t.modeSos : t.modeEye;
+      document.getElementById("val-location").textContent = `${loc} • ${answered} ${t.answeredWord}`;
+      document.getElementById("return-home-text").textContent = t.returnHome;
+      document.getElementById("lang-label").textContent = t.langBtn;
+
+      const netBtn = document.getElementById("sim-offline-btn");
+      const netIcon = document.getElementById("net-icon");
+      const netLabel = document.getElementById("net-label");
+      if (isOffline) {
+        netBtn.className = "inline-flex items-center gap-1 min-h-[36px] px-gutter-md rounded-full bg-warning-container/90 text-on-warning-container border border-warning/40 font-label text-label-sm";
+        netIcon.textContent = "cloud_off";
+        netLabel.textContent = t.offline;
+      } else {
+        netBtn.className = "inline-flex items-center gap-1 min-h-[36px] px-gutter-md rounded-full bg-surface-container text-on-surface-variant border border-outline-variant font-label text-label-sm";
+        netIcon.textContent = "wifi";
+        netLabel.textContent = t.online;
+      }
+    }
+
+    function retryNow() {
+      isOffline = false;
+      render();
+    }
+
+    function toggleOffline() {
+      isOffline = !isOffline;
+      render();
+    }
+
+    function toggleLanguage() {
+      currentLang = currentLang === "en" ? "hi" : "en";
+      render();
+    }
+
+    function returnHome() {
+      const q = new URLSearchParams({ lang: currentLang });
+      window.location.href = "../emergency-home-tech/EmergencyHomeTech.html?" + q.toString();
+    }
+
+    render();
+  </script>
+
+
+</body></html>

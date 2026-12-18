@@ -1,0 +1,281 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NAITRA — Emergency Home (Minimalist Tech)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'surface': '#F8FAFC',
+            'on-surface': '#0F172A',
+            'on-surface-variant': '#475569',
+            'surface-container-low': '#FFFFFF',
+            'surface-container': '#F1F5F9',
+            'surface-container-high': '#E2E8F0',
+            'outline': '#94A3B8',
+            'outline-variant': '#CBD5E1',
+            'primary': '#0055D4',
+            'on-primary': '#FFFFFF',
+            'primary-container': '#DBEAFE',
+            'on-primary-container': '#1E3A8A',
+            'emergency': '#DC2626',
+            'on-emergency': '#FFFFFF',
+            'emergency-container': '#FEE2E2',
+            'on-emergency-container': '#991B1B',
+            'success': '#16A34A',
+            'success-container': '#DCFCE7',
+            'on-success-container': '#14532D',
+            'warning': '#D97706',
+            'warning-container': '#FEF3C7',
+            'on-warning-container': '#78350F',
+          },
+          fontFamily: {
+            'headline': ['"Outfit"', 'sans-serif'],
+            'body': ['"Inter"', 'sans-serif'],
+            'label': ['"Inter"', 'sans-serif'],
+            'mono': ['"JetBrains Mono"', 'monospace'],
+          },
+          fontSize: {
+            'display-lg': ['36px', { lineHeight: '40px', letterSpacing: '-0.75px', fontWeight: '700' }],
+            'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.4px', fontWeight: '700' }],
+            'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.15px', fontWeight: '700' }],
+            'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+            'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+            'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '400' }],
+            'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '700' }],
+            'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '500' }],
+          },
+          spacing: {
+            'gutter-xs': '4px',
+            'gutter-sm': '8px',
+            'gutter-md': '12px',
+            'gutter-lg': '16px',
+            'gutter-xl': '24px',
+            'page-margin': '16px',
+          },
+          borderRadius: {
+            'sm': '4px',
+            'md': '8px',
+            'lg': '12px',
+            'xl': '16px',
+            'full': '9999px',
+          },
+          transitionDuration: {
+            'state-change': '100ms',
+          },
+        },
+      },
+    };
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&amp;family=Inter:wght@400;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;family=Noto+Sans+Devanagari:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    .tech-canvas {
+      background-image:
+        radial-gradient(at 15% 8%, rgba(0, 85, 212, 0.06) 0px, transparent 52%),
+        radial-gradient(at 88% 85%, rgba(220, 38, 38, 0.04) 0px, transparent 50%);
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface tech-canvas text-on-surface font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-md mx-auto flex flex-col justify-between px-page-margin py-gutter-lg gap-gutter-lg" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Frosted Glass Minimalist Tech Header -->
+    <header class="flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm rounded-xl bg-surface-container-low/80 backdrop-blur-md border border-outline-variant/80 shadow-sm">
+      <div class="flex items-center gap-gutter-sm">
+        <div class="w-10 h-10 rounded-lg bg-surface-container/90 border border-outline-variant flex items-center justify-center shrink-0" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M12 2.5L4.5 5.8V11.6C4.5 16.6 7.7 21.1 12 22.5C16.3 21.1 19.5 16.6 19.5 11.6V5.8L12 2.5Z" stroke="#0F172A" stroke-width="1.5" stroke-linejoin="round"></path>
+            <circle cx="12" cy="12" r="2.25" fill="#DC2626"></circle>
+            <path d="M8.5 8.8C9.4 7.9 10.6 7.4 12 7.4C13.4 7.4 14.6 7.9 15.5 8.8" stroke="#0055D4" stroke-width="1.5" stroke-linecap="round"></path>
+          </svg>
+        </div>
+        <div class="flex flex-col">
+          <span class="font-headline text-title-md tracking-tight text-on-surface leading-none">NAITRA</span>
+          <span class="font-mono text-mono-sm text-on-surface-variant">SYS // RESPONSE</span>
+        </div>
+      </div>
+
+      <!-- Segmented Glass Language Toggle -->
+      <div role="group" aria-label="Language selector" data-component-id="language-selector" data-component-type="chip" data-component-variant="filter" class="inline-flex items-center rounded-full bg-surface-container/90 backdrop-blur-sm border border-outline-variant p-0.5 gap-0.5">
+        <button id="lang-en" type="button" onclick="setLanguage(&#39;en&#39;)" aria-pressed="true" class="min-h-[36px] px-gutter-sm rounded-full font-mono text-mono-sm bg-on-surface text-surface transition-colors duration-state-change">
+          <span>EN (IN)</span>
+        </button>
+        <button id="lang-hi" type="button" onclick="setLanguage(&#39;hi&#39;)" aria-pressed="false" class="min-h-[36px] px-gutter-sm rounded-full font-label text-label-sm text-on-surface-variant hover:text-on-surface transition-colors duration-state-change">
+          <span>हिन्दी</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content: Hyper-Clean Geometric Hierarchy -->
+    <main class="flex-1 flex flex-col justify-center gap-gutter-xl py-gutter-sm">
+      <div class="flex flex-col gap-gutter-md">
+        <!-- Precision GPS Status Pill -->
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <button id="gps-pill" type="button" onclick="toggleGps()" data-component-id="chip-with-icon" data-component-type="chip" data-component-variant="with-icon" class="inline-flex items-center gap-gutter-sm min-h-[36px] px-gutter-md py-gutter-xs rounded-full bg-success-container/85 backdrop-blur-sm text-on-success-container border border-success/35 transition-colors duration-state-change" title="Tap to toggle GPS locked / denied state">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M12 2v3m0 14v3M2 12h3m14 0h3"></path>
+              <circle cx="12" cy="12" r="7"></circle>
+            </svg>
+            <span id="gps-text" class="font-mono text-mono-sm uppercase">GPS Ready • NH-48</span>
+          </button>
+
+          <span class="font-mono text-mono-sm text-on-surface-variant">NAITRA // 01</span>
+        </div>
+
+        <h1 id="home-heading" class="font-headline text-display-lg text-on-surface tracking-tight text-balance">
+          Emergency?
+        </h1>
+        <p id="home-subtitle" class="font-body text-body-lg text-on-surface-variant text-pretty">
+          Report a highway incident or request immediate help.
+        </p>
+      </div>
+
+      <!-- Precision High-Tech Primary Actions -->
+      <div class="flex flex-col gap-gutter-lg">
+        <!-- Signal Red: EMERGENCY SOS -->
+        <button type="button" onclick="goTo(&#39;sos&#39;)" data-component-id="button-destructive" data-component-type="button" data-component-variant="destructive" class="w-full min-h-[132px] rounded-xl bg-emergency text-on-emergency shadow-sm p-gutter-xl flex items-center justify-between gap-gutter-md text-left hover:opacity-95 active:scale-[0.98] transition-transform duration-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emergency">
+          <div class="flex flex-col gap-gutter-xs flex-1">
+            <span id="sos-title" class="font-headline text-headline-lg tracking-tight">
+              EMERGENCY SOS
+            </span>
+            <span id="sos-desc" class="font-body text-body-md text-on-emergency">
+              Injured or trapped • Request help now
+            </span>
+          </div>
+          <div class="w-14 h-14 rounded-lg bg-surface-container-low/20 backdrop-blur-sm border border-on-emergency/30 text-on-emergency flex items-center justify-center shrink-0" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"></circle>
+              <line x1="12" y1="8" x2="12" y2="12"></line>
+              <line x1="12" y1="16" x2="12.01" y2="16"></line>
+            </svg>
+          </div>
+        </button>
+
+        <!-- Precision Cobalt: REPORT AS EYEWITNESS -->
+        <button type="button" onclick="goTo(&#39;eyewitness&#39;)" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full min-h-[116px] rounded-xl bg-primary text-on-primary shadow-sm p-gutter-xl flex items-center justify-between gap-gutter-md text-left hover:opacity-95 active:scale-[0.98] transition-transform duration-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+          <div class="flex flex-col gap-gutter-xs flex-1">
+            <span id="eye-title" class="font-headline text-title-lg tracking-tight">
+              REPORT AS EYEWITNESS
+            </span>
+            <span id="eye-desc" class="font-body text-body-md text-on-primary">
+              Saw an accident • Guided voice or tap
+            </span>
+          </div>
+          <div class="w-14 h-14 rounded-lg bg-surface-container-low/20 backdrop-blur-sm border border-on-primary/30 text-on-primary flex items-center justify-center shrink-0" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Z"></path>
+              <circle cx="12" cy="12" r="2.75"></circle>
+            </svg>
+          </div>
+        </button>
+      </div>
+    </main>
+
+    <!-- Minimalist Tech Glass Footer -->
+    <footer class="flex items-center justify-between px-gutter-md py-gutter-sm rounded-lg bg-surface-container-low/70 backdrop-blur-sm border border-outline-variant/70">
+      <span id="footer-note" class="font-mono text-mono-sm text-on-surface-variant uppercase">
+        Works offline • Precision UI
+      </span>
+      <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+        NAITRA v1.0
+      </span>
+    </footer>
+  </div>
+
+  <script>
+    const copy = {
+      en: {
+        heading: "Emergency?",
+        subtitle: "Report a highway incident or request immediate help.",
+        sosTitle: "EMERGENCY SOS",
+        sosDesc: "Injured or trapped • Request help now",
+        eyeTitle: "REPORT AS EYEWITNESS",
+        eyeDesc: "Saw an accident • Guided voice or tap",
+        gpsReady: "GPS Ready • NH-48",
+        gpsDenied: "GPS Denied • Manual Fallback",
+        footer: "Works offline • Precision UI"
+      },
+      hi: {
+        heading: "आपातकाल?",
+        subtitle: "राजमार्ग दुर्घटना की रिपोर्ट करें या तुरंत सहायता मांगें।",
+        sosTitle: "आपातकालीन SOS",
+        sosDesc: "घायल या फंसे हुए • तुरंत मदद मांगें",
+        eyeTitle: "प्रत्यक्षदर्शी के रूप में रिपोर्ट करें",
+        eyeDesc: "दुर्घटना देखी • आवाज़ या टैप से बताएं",
+        gpsReady: "GPS सक्रिय • NH-48",
+        gpsDenied: "GPS बंद • मैन्युअल स्थान",
+        footer: "ऑफ़लाइन काम करता है • प्रिसिजन UI"
+      }
+    };
+
+    const params = new URLSearchParams(window.location.search);
+    let currentLang = params.get("lang") === "hi" ? "hi" : "en";
+    let gpsDenied = params.get("gps") === "denied";
+
+    function render() {
+      const t = copy[currentLang];
+      document.documentElement.lang = currentLang;
+      document.getElementById("home-heading").textContent = t.heading;
+      document.getElementById("home-subtitle").textContent = t.subtitle;
+      document.getElementById("sos-title").textContent = t.sosTitle;
+      document.getElementById("sos-desc").textContent = t.sosDesc;
+      document.getElementById("eye-title").textContent = t.eyeTitle;
+      document.getElementById("eye-desc").textContent = t.eyeDesc;
+      document.getElementById("footer-note").textContent = t.footer;
+
+      const enBtn = document.getElementById("lang-en");
+      const hiBtn = document.getElementById("lang-hi");
+      if (currentLang === "en") {
+        enBtn.className = "min-h-[36px] px-gutter-sm rounded-full font-mono text-mono-sm bg-on-surface text-surface transition-colors duration-state-change";
+        hiBtn.className = "min-h-[36px] px-gutter-sm rounded-full font-label text-label-sm text-on-surface-variant hover:text-on-surface transition-colors duration-state-change";
+        enBtn.setAttribute("aria-pressed", "true");
+        hiBtn.setAttribute("aria-pressed", "false");
+      } else {
+        hiBtn.className = "min-h-[36px] px-gutter-sm rounded-full font-label text-label-sm bg-on-surface text-surface transition-colors duration-state-change";
+        enBtn.className = "min-h-[36px] px-gutter-sm rounded-full font-mono text-mono-sm text-on-surface-variant hover:text-on-surface transition-colors duration-state-change";
+        hiBtn.setAttribute("aria-pressed", "true");
+        enBtn.setAttribute("aria-pressed", "false");
+      }
+
+      const gpsPill = document.getElementById("gps-pill");
+      const gpsText = document.getElementById("gps-text");
+      if (gpsDenied) {
+        gpsPill.className = "inline-flex items-center gap-gutter-sm min-h-[36px] px-gutter-md py-gutter-xs rounded-full bg-warning-container/85 backdrop-blur-sm text-on-warning-container border border-warning/35 transition-colors duration-state-change";
+        gpsText.textContent = t.gpsDenied;
+      } else {
+        gpsPill.className = "inline-flex items-center gap-gutter-sm min-h-[36px] px-gutter-md py-gutter-xs rounded-full bg-success-container/85 backdrop-blur-sm text-on-success-container border border-success/35 transition-colors duration-state-change";
+        gpsText.textContent = t.gpsReady;
+      }
+    }
+
+    function setLanguage(lang) {
+      currentLang = lang;
+      render();
+    }
+
+    function toggleGps() {
+      gpsDenied = !gpsDenied;
+      render();
+    }
+
+    function goTo(target) {
+      const q = new URLSearchParams({
+        lang: currentLang,
+        gps: gpsDenied ? "denied" : "ok"
+      });
+      if (target === "sos") {
+        window.location.href = "../quick-victim-sos/QuickVictimSOS.html?" + q.toString();
+      } else {
+        window.location.href = "../eyewitness-reporting/EyewitnessReporting.html?" + q.toString();
+      }
+    }
+
+    render();
+  </script>
+
+
+</body></html>

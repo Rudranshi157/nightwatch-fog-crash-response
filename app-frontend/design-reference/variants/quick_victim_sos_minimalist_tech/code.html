@@ -1,0 +1,409 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NAITRA — Quick Victim SOS (Minimalist Tech)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'surface': '#F8FAFC',
+            'on-surface': '#0F172A',
+            'on-surface-variant': '#475569',
+            'surface-container-low': '#FFFFFF',
+            'surface-container': '#F1F5F9',
+            'surface-container-high': '#E2E8F0',
+            'outline': '#94A3B8',
+            'outline-variant': '#CBD5E1',
+            'primary': '#0055D4',
+            'on-primary': '#FFFFFF',
+            'primary-container': '#DBEAFE',
+            'on-primary-container': '#1E3A8A',
+            'emergency': '#DC2626',
+            'on-emergency': '#FFFFFF',
+            'emergency-container': '#FEE2E2',
+            'on-emergency-container': '#991B1B',
+            'success': '#16A34A',
+            'success-container': '#DCFCE7',
+            'on-success-container': '#14532D',
+            'warning': '#D97706',
+            'warning-container': '#FEF3C7',
+            'on-warning-container': '#78350F',
+          },
+          fontFamily: {
+            'headline': ['"Outfit"', 'sans-serif'],
+            'title': ['"Inter"', 'sans-serif'],
+            'body': ['"Inter"', 'sans-serif'],
+            'label': ['"Inter"', 'sans-serif'],
+            'mono': ['"JetBrains Mono"', 'monospace'],
+          },
+          fontSize: {
+            'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+            'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.4px', fontWeight: '700' }],
+            'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '700' }],
+            'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.15px', fontWeight: '700' }],
+            'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+            'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+            'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '400' }],
+            'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0.3px', fontWeight: '700' }],
+            'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '700' }],
+            'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+            'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '500' }],
+          },
+          spacing: {
+            'gutter-xs': '4px',
+            'gutter-sm': '8px',
+            'gutter-md': '12px',
+            'gutter-lg': '16px',
+            'gutter-xl': '24px',
+            'page-margin': '16px',
+          },
+          borderRadius: {
+            'sm': '4px',
+            'md': '8px',
+            'lg': '12px',
+            'xl': '16px',
+            'full': '9999px',
+          },
+          transitionDuration: {
+            'state-change': '100ms',
+          },
+        },
+      },
+    };
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&amp;family=Inter:wght@400;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;family=Noto+Sans+Devanagari:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .tech-canvas {
+      background-image:
+        radial-gradient(at 15% 8%, rgba(0, 85, 212, 0.06) 0px, transparent 52%),
+        radial-gradient(at 88% 85%, rgba(220, 38, 38, 0.04) 0px, transparent 50%);
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface tech-canvas text-on-surface font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-md mx-auto flex flex-col px-page-margin py-gutter-lg gap-gutter-lg" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Frosted Glass Minimalist Tech Header -->
+    <header class="flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm rounded-xl bg-surface-container-low/80 backdrop-blur-md border border-outline-variant/80 shadow-sm">
+      <div class="flex items-center gap-gutter-sm">
+        <button type="button" onclick="goHome()" aria-label="Back to Emergency Home" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" class="inline-flex items-center justify-center min-w-[40px] min-h-[40px] rounded-lg bg-surface-container/90 text-on-surface border border-outline-variant hover:bg-surface-container-high active:scale-[0.96] transition-transform duration-state-change">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5"></path>
+            <path d="M12 19l-7-7 7-7"></path>
+          </svg>
+        </button>
+        <div class="flex flex-col">
+          <span class="font-headline text-title-md tracking-tight text-on-surface leading-none">NAITRA</span>
+          <span class="font-mono text-mono-sm text-on-surface-variant">SOS // INSTANT</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-gutter-xs">
+        <button id="net-pill" type="button" onclick="toggleOffline()" class="inline-flex items-center gap-1 min-h-[36px] px-gutter-md rounded-full bg-surface-container text-on-surface-variant border border-outline-variant" title="Toggle Online / Offline queue simulation">
+          <span id="net-icon" class="material-symbols-outlined text-body-md" aria-hidden="true">wifi</span>
+          <span id="net-label" class="font-label text-label-sm">Online</span>
+        </button>
+
+        <button type="button" onclick="toggleLanguage()" class="min-h-[36px] px-gutter-md rounded-full bg-primary-container text-on-primary-container border border-primary/30 font-label text-label-sm">
+          <span id="lang-label">हिन्दी</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Heading + Always-Enabled Primary SOS Action -->
+    <section class="flex flex-col gap-gutter-md">
+      <h1 id="sos-heading" class="font-headline text-display-lg text-on-surface text-balance">
+        Need Immediate Help?
+      </h1>
+
+      <!-- CRITICAL: Always visible & enabled, zero confirmation dialog -->
+      <button type="button" onclick="sendSosNow()" data-component-id="button-destructive" data-component-type="button" data-component-variant="destructive" class="w-full min-h-[88px] rounded-xl bg-emergency text-on-emergency shadow-sm px-gutter-xl py-gutter-lg flex items-center justify-center gap-gutter-md hover:opacity-95 active:scale-[0.98] transition-transform duration-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emergency">
+        <span class="material-symbols-outlined text-headline-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">sos</span>
+        <span id="send-sos-label" class="font-headline text-headline-md tracking-tight">
+          SEND SOS NOW
+        </span>
+      </button>
+      <p id="sos-instant-note" class="font-body text-body-md text-on-surface-variant text-center">
+        Sends immediately without answering any questions below.
+      </p>
+    </section>
+
+    <!-- GPS Status & Manual Location Fallback Glass Card -->
+    <section class="rounded-xl bg-surface-container-low/85 backdrop-blur-md border border-outline-variant shadow-sm p-gutter-lg flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between gap-gutter-sm">
+        <button id="gps-pill" type="button" onclick="toggleGps()" data-component-id="chip-with-icon" data-component-type="chip" data-component-variant="with-icon" class="inline-flex items-center gap-gutter-sm min-h-[36px] px-gutter-md py-gutter-xs rounded-full bg-success-container/90 text-on-success-container border border-success/40" title="Tap to toggle GPS Locked / Denied">
+          <span id="gps-icon" class="material-symbols-outlined text-title-md" aria-hidden="true">my_location</span>
+          <span id="gps-status-text" class="font-label text-label-sm">GPS Locked</span>
+        </button>
+        <span id="gps-toggle-hint" class="font-label text-label-sm text-on-surface-variant">
+          Tap to test denied
+        </span>
+      </div>
+
+      <div id="gps-ok-box" class="flex items-center justify-between gap-gutter-sm">
+        <div class="flex flex-col">
+          <span id="gps-coords-title" class="font-title text-title-md text-on-surface">NH-48, Near Manesar</span>
+          <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">28.3611° N, 76.9372° E • ±12m</span>
+        </div>
+      </div>
+
+      <div id="gps-denied-box" hidden class="flex flex-col gap-gutter-sm">
+        <p id="gps-denied-msg" class="font-body text-body-md text-on-warning-container">
+          GPS permission denied. Select nearest KM marker or toll plaza below:
+        </p>
+      </div>
+
+      <div class="flex flex-col gap-gutter-sm pt-gutter-xs border-t border-outline-variant">
+        <span id="km-label" class="font-label text-label-sm text-on-surface-variant">
+          Highway KM Marker / Toll Plaza (Optional)
+        </span>
+        <div class="grid grid-cols-3 gap-gutter-sm" id="km-chips">
+          <button type="button" onclick="selectLoc(&#39;KM 140&#39;)" data-loc="KM 140" class="loc-chip min-h-[48px] px-gutter-sm rounded-xl bg-surface-container text-on-surface border border-outline-variant font-mono text-mono-sm">KM 140</button>
+          <button type="button" onclick="selectLoc(&#39;KM 142&#39;)" data-loc="KM 142" class="loc-chip min-h-[48px] px-gutter-sm rounded-xl bg-surface-container text-on-surface border border-outline-variant font-mono text-mono-sm">KM 142</button>
+          <button type="button" onclick="selectLoc(&#39;KM 145&#39;)" data-loc="KM 145" class="loc-chip min-h-[48px] px-gutter-sm rounded-xl bg-surface-container text-on-surface border border-outline-variant font-mono text-mono-sm">KM 145</button>
+        </div>
+        <div class="grid grid-cols-2 gap-gutter-sm">
+          <button type="button" onclick="selectLoc(&#39;Kherki Daula Toll&#39;)" data-loc="Kherki Daula Toll" class="loc-chip min-h-[48px] px-gutter-md rounded-xl bg-surface-container text-on-surface border border-outline-variant font-label text-label-sm">Kherki Daula Toll</button>
+          <button type="button" onclick="selectLoc(&#39;Manesar Toll&#39;)" data-loc="Manesar Toll" class="loc-chip min-h-[48px] px-gutter-md rounded-xl bg-surface-container text-on-surface border border-outline-variant font-label text-label-sm">Manesar Toll</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Short Optional Questions -->
+    <main class="flex flex-col gap-gutter-md pb-gutter-lg">
+      <span id="opt-heading" class="font-mono text-mono-sm text-on-surface-variant uppercase">
+        Optional quick details (tap if able)
+      </span>
+
+      <div class="rounded-xl bg-surface-container-low/85 backdrop-blur-md border border-outline-variant shadow-sm p-gutter-lg flex flex-col gap-gutter-sm">
+        <span id="q1-title" class="font-title text-title-md text-on-surface">1. Are you trapped inside?</span>
+        <div class="grid grid-cols-2 gap-gutter-sm">
+          <button type="button" onclick="toggleAnswer(&#39;trapped&#39;, &#39;Yes&#39;)" id="btn-trapped-yes" class="min-h-[56px] rounded-xl bg-surface-container text-on-surface border border-outline-variant font-label text-label-lg">Yes</button>
+          <button type="button" onclick="toggleAnswer(&#39;trapped&#39;, &#39;No&#39;)" id="btn-trapped-no" class="min-h-[56px] rounded-xl bg-surface-container text-on-surface border border-outline-variant font-label text-label-lg">No</button>
+        </div>
+      </div>
+
+      <div class="rounded-xl bg-surface-container-low/85 backdrop-blur-md border border-outline-variant shadow-sm p-gutter-lg flex flex-col gap-gutter-sm">
+        <span id="q2-title" class="font-title text-title-md text-on-surface">2. Is anyone injured?</span>
+        <div class="grid grid-cols-2 gap-gutter-sm">
+          <button type="button" onclick="toggleAnswer(&#39;injured&#39;, &#39;Yes&#39;)" id="btn-injured-yes" class="min-h-[56px] rounded-xl bg-surface-container text-on-surface border border-outline-variant font-label text-label-lg">Yes</button>
+          <button type="button" onclick="toggleAnswer(&#39;injured&#39;, &#39;No&#39;)" id="btn-injured-no" class="min-h-[56px] rounded-xl bg-surface-container text-on-surface border border-outline-variant font-label text-label-lg">No</button>
+        </div>
+      </div>
+
+      <div class="rounded-xl bg-surface-container-low/85 backdrop-blur-md border border-outline-variant shadow-sm p-gutter-lg flex items-center justify-between gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <span id="q3-title" class="font-title text-title-md text-on-surface">3. Voice note (Optional)</span>
+          <span id="q3-sub" class="font-body text-body-md text-on-surface-variant">Tap to record 5s audio</span>
+        </div>
+        <button id="sos-mic-btn" type="button" onclick="toggleMic()" aria-label="Record optional voice note" class="min-w-[56px] min-h-[56px] px-gutter-lg rounded-xl bg-primary text-on-primary inline-flex items-center justify-center gap-gutter-xs font-label text-label-sm shrink-0">
+          <span id="sos-mic-icon" class="material-symbols-outlined" aria-hidden="true">mic</span>
+          <span id="sos-mic-text">Speak</span>
+        </button>
+      </div>
+    </main>
+
+  </div>
+
+  <script>
+    const uiText = {
+      en: {
+        heading: "Need Immediate Help?",
+        sendSos: "SEND SOS NOW",
+        instantNote: "Sends immediately without answering any questions below.",
+        gpsLocked: "GPS Locked",
+        gpsDenied: "GPS Denied",
+        gpsHint: "Tap to test denied",
+        gpsHintDenied: "Tap to restore GPS",
+        gpsDeniedMsg: "GPS permission denied. Select nearest KM marker or toll plaza below:",
+        kmLabel: "Highway KM Marker / Toll Plaza (Optional)",
+        optHeading: "Optional quick details (tap if able)",
+        q1: "1. Are you trapped inside?",
+        q2: "2. Is anyone injured?",
+        q3: "3. Voice note (Optional)",
+        q3Sub: "Tap to record 5s audio",
+        q3Listening: "Recording voice note...",
+        yes: "Yes",
+        no: "No",
+        speak: "Speak",
+        stop: "Stop",
+        langBtn: "हिन्दी",
+        online: "Online",
+        offline: "Offline"
+      },
+      hi: {
+        heading: "क्या आपको तुरंत मदद चाहिए?",
+        sendSos: "अभी SOS भेजें",
+        instantNote: "नीचे कोई भी प्रश्न भरे बिना तुरंत भेजा जाता है।",
+        gpsLocked: "GPS सक्रिय",
+        gpsDenied: "GPS बंद",
+        gpsHint: "बंद स्थिति जांचें",
+        gpsHintDenied: "GPS चालू करें",
+        gpsDeniedMsg: "GPS अनुमति नहीं मिली। नीचे से KM या टोल चुनें:",
+        kmLabel: "हाईवे KM या टोल प्लाज़ा (वैकल्पिक)",
+        optHeading: "वैकल्पिक विवरण (यदि संभव हो)",
+        q1: "1. क्या आप अंदर फंसे हैं?",
+        q2: "2. क्या कोई घायल है?",
+        q3: "3. आवाज़ संदेश (वैकल्पिक)",
+        q3Sub: "5 सेकंड का ऑडियो रिकॉर्ड करें",
+        q3Listening: "आवाज़ रिकॉर्ड हो रही है...",
+        yes: "हाँ",
+        no: "नहीं",
+        speak: "बोलें",
+        stop: "रोकें",
+        langBtn: "English",
+        online: "ऑनलाइन",
+        offline: "ऑफ़लाइन"
+      }
+    };
+
+    const params = new URLSearchParams(window.location.search);
+    let currentLang = params.get("lang") === "hi" ? "hi" : "en";
+    let gpsDenied = params.get("gps") === "denied";
+    let isOffline = params.get("offline") === "1";
+    let micActive = false;
+    let selectedLocation = "";
+    const optionalAnswers = {};
+
+    function render() {
+      const t = uiText[currentLang];
+      document.documentElement.lang = currentLang;
+
+      document.getElementById("sos-heading").textContent = t.heading;
+      document.getElementById("send-sos-label").textContent = t.sendSos;
+      document.getElementById("sos-instant-note").textContent = t.instantNote;
+      document.getElementById("gps-denied-msg").textContent = t.gpsDeniedMsg;
+      document.getElementById("km-label").textContent = t.kmLabel;
+      document.getElementById("opt-heading").textContent = t.optHeading;
+      document.getElementById("q1-title").textContent = t.q1;
+      document.getElementById("q2-title").textContent = t.q2;
+      document.getElementById("q3-title").textContent = t.q3;
+      document.getElementById("q3-sub").textContent = micActive ? t.q3Listening : t.q3Sub;
+      document.getElementById("btn-trapped-yes").textContent = t.yes;
+      document.getElementById("btn-trapped-no").textContent = t.no;
+      document.getElementById("btn-injured-yes").textContent = t.yes;
+      document.getElementById("btn-injured-no").textContent = t.no;
+      document.getElementById("sos-mic-text").textContent = micActive ? t.stop : t.speak;
+      document.getElementById("lang-label").textContent = t.langBtn;
+
+      const gpsPill = document.getElementById("gps-pill");
+      const gpsIcon = document.getElementById("gps-icon");
+      const gpsStatus = document.getElementById("gps-status-text");
+      const gpsHint = document.getElementById("gps-toggle-hint");
+      if (gpsDenied) {
+        gpsPill.className = "inline-flex items-center gap-gutter-sm min-h-[36px] px-gutter-md py-gutter-xs rounded-full bg-warning-container/90 text-on-warning-container border border-warning/40";
+        gpsIcon.textContent = "location_off";
+        gpsStatus.textContent = t.gpsDenied;
+        gpsHint.textContent = t.gpsHintDenied;
+        document.getElementById("gps-ok-box").hidden = true;
+        document.getElementById("gps-denied-box").hidden = false;
+      } else {
+        gpsPill.className = "inline-flex items-center gap-gutter-sm min-h-[36px] px-gutter-md py-gutter-xs rounded-full bg-success-container/90 text-on-success-container border border-success/40";
+        gpsIcon.textContent = "my_location";
+        gpsStatus.textContent = t.gpsLocked;
+        gpsHint.textContent = t.gpsHint;
+        document.getElementById("gps-ok-box").hidden = false;
+        document.getElementById("gps-denied-box").hidden = true;
+      }
+
+      const netPill = document.getElementById("net-pill");
+      const netIcon = document.getElementById("net-icon");
+      const netLabel = document.getElementById("net-label");
+      if (isOffline) {
+        netPill.className = "inline-flex items-center gap-1 min-h-[36px] px-gutter-md rounded-full bg-warning-container/90 text-on-warning-container border border-warning/40";
+        netIcon.textContent = "cloud_off";
+        netLabel.textContent = t.offline;
+      } else {
+        netPill.className = "inline-flex items-center gap-1 min-h-[36px] px-gutter-md rounded-full bg-surface-container text-on-surface-variant border border-outline-variant";
+        netIcon.textContent = "wifi";
+        netLabel.textContent = t.online;
+      }
+
+      updatePair("trapped", "btn-trapped-yes", "btn-trapped-no");
+      updatePair("injured", "btn-injured-yes", "btn-injured-no");
+
+      document.querySelectorAll(".loc-chip").forEach((el) => {
+        const isSel = el.getAttribute("data-loc") === selectedLocation;
+        el.className = isSel
+          ? "loc-chip min-h-[48px] px-gutter-sm rounded-xl bg-primary-container text-on-primary-container border border-primary font-label text-label-sm"
+          : "loc-chip min-h-[48px] px-gutter-sm rounded-xl bg-surface-container text-on-surface border border-outline-variant font-label text-label-sm";
+      });
+
+      const micBtn = document.getElementById("sos-mic-btn");
+      micBtn.className = micActive
+        ? "min-w-[56px] min-h-[56px] px-gutter-lg rounded-xl bg-emergency text-on-emergency inline-flex items-center justify-center gap-gutter-xs font-label text-label-sm shrink-0"
+        : "min-w-[56px] min-h-[56px] px-gutter-lg rounded-xl bg-primary text-on-primary inline-flex items-center justify-center gap-gutter-xs font-label text-label-sm shrink-0";
+    }
+
+    function updatePair(key, yesId, noId) {
+      const val = optionalAnswers[key];
+      const yesEl = document.getElementById(yesId);
+      const noEl = document.getElementById(noId);
+      yesEl.className = val === "Yes"
+        ? "min-h-[56px] rounded-xl bg-primary-container text-on-primary-container border border-primary font-label text-label-lg"
+        : "min-h-[56px] rounded-xl bg-surface-container text-on-surface border border-outline-variant font-label text-label-lg";
+      noEl.className = val === "No"
+        ? "min-h-[56px] rounded-xl bg-primary-container text-on-primary-container border border-primary font-label text-label-lg"
+        : "min-h-[56px] rounded-xl bg-surface-container text-on-surface border border-outline-variant font-label text-label-lg";
+    }
+
+    function toggleAnswer(key, val) {
+      optionalAnswers[key] = optionalAnswers[key] === val ? undefined : val;
+      if (!optionalAnswers[key]) delete optionalAnswers[key];
+      render();
+    }
+
+    function selectLoc(loc) {
+      selectedLocation = selectedLocation === loc ? "" : loc;
+      render();
+    }
+
+    function toggleMic() {
+      micActive = !micActive;
+      if (micActive) optionalAnswers.voice = "Recorded";
+      render();
+    }
+
+    function sendSosNow() {
+      const count = Object.keys(optionalAnswers).length + (selectedLocation ? 1 : 0);
+      const q = new URLSearchParams({
+        lang: currentLang,
+        mode: "sos",
+        gps: gpsDenied ? "denied" : "ok",
+        offline: isOffline ? "1" : "0",
+        answered: String(count),
+        loc: selectedLocation || (gpsDenied ? "Manual Pending" : "NH-48 Manesar")
+      });
+      window.location.href = "../submission-result-tech/SubmissionResultTech.html?" + q.toString();
+    }
+
+    function toggleLanguage() {
+      currentLang = currentLang === "en" ? "hi" : "en";
+      render();
+    }
+
+    function toggleGps() {
+      gpsDenied = !gpsDenied;
+      render();
+    }
+
+    function toggleOffline() {
+      isOffline = !isOffline;
+      render();
+    }
+
+    function goHome() {
+      const q = new URLSearchParams({ lang: currentLang, gps: gpsDenied ? "denied" : "ok" });
+      window.location.href = "../emergency-home-tech/EmergencyHomeTech.html?" + q.toString();
+    }
+
+    render();
+  </script>
+
+
+</body></html>
