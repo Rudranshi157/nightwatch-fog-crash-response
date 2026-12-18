@@ -7,7 +7,21 @@ const OPEN = ["PENDING_APPROVAL", "DISPATCHED", "EN_ROUTE"];
 let S;
 
 function reset() {
-  S = { reports: new Map(), incidents: new Map(), responders: new Map(), fog: new Map(), audit: new Map(), flagged: new Map(), counter: 100 };
+  S = {
+    reports: new Map(),
+    incidents: new Map(),
+    responders: new Map(),
+    fog: new Map(),
+    audit: new Map(),
+    flagged: new Map(),
+    sessions: new Map(),
+    otps: new Map(),
+    authSessions: new Map(),
+    devices: new Map(),
+    deviceLocations: new Map(),
+    rateLimits: new Map(),
+    counter: 100,
+  };
   seedData.responders.forEach((r) => S.responders.set(r.unitId, { ...r }));
   seedData.fog.forEach((f) => S.fog.set(f.segmentId, { ...f, updatedAt: new Date().toISOString() }));
 }
@@ -31,6 +45,18 @@ module.exports = {
   async setReportIncident(id, incidentId) { const r = S.reports.get(id); if (r) r.incidentId = incidentId; },
   async recentReports(sinceMs) {
     return [...S.reports.values()].filter((r) => new Date(r.receivedAt).getTime() >= sinceMs).map(clone);
+  },
+  async claimClientSession(clientSessionId, reportId, nowMs = Date.now(), ttlMs = 5 * 60 * 1000) {
+    const existing = S.sessions.get(clientSessionId);
+    if (existing && existing.expiresAtMs > nowMs) {
+      return { acquired: false, reportId: existing.reportId };
+    }
+    S.sessions.set(clientSessionId, { reportId, expiresAtMs: nowMs + ttlMs });
+    return { acquired: true, reportId };
+  },
+  async releaseClientSession(clientSessionId, reportId) {
+    const existing = S.sessions.get(clientSessionId);
+    if (existing && existing.reportId === reportId) S.sessions.delete(clientSessionId);
   },
   // incidents
   async getIncident(id) { return clone(S.incidents.get(id)); },
@@ -77,6 +103,29 @@ module.exports = {
   async listResponders() { return [...S.responders.values()].map(clone); },
   async putResponder(r) { S.responders.set(r.unitId, clone(r)); },
   async setResponderStatus(unitIds, status) { unitIds.forEach((u) => { const r = S.responders.get(u); if (r) r.status = status; }); },
+  async reserveResponders(unitIds, incidentId) {
+    const reserved = [], conflicts = [];
+    for (const u of [...new Set(unitIds)]) {
+      const r = S.responders.get(u);
+      if (r && r.status === "AVAILABLE") {
+        r.status = "EN_ROUTE";
+        r.assignedIncidentId = incidentId;
+        reserved.push(u);
+      } else {
+        conflicts.push(u);
+      }
+    }
+    return { reserved, conflicts };
+  },
+  async releaseResponders(unitIds, incidentId) {
+    for (const u of [...new Set(unitIds)]) {
+      const r = S.responders.get(u);
+      if (r && (!r.assignedIncidentId || r.assignedIncidentId === incidentId)) {
+        r.status = "AVAILABLE";
+        delete r.assignedIncidentId;
+      }
+    }
+  },
   async listFog() { return [...S.fog.values()].map(clone); },
   async putFog(f) { S.fog.set(f.segmentId, clone(f)); },
   async setFog(segmentId, visibilityMeters) {
@@ -89,6 +138,89 @@ module.exports = {
   async getFlagged(id) { return clone(S.flagged.get(id)); },
   async putFlagged(rec) { S.flagged.set(rec.reporterId, clone(rec)); },
   async listFlagged() { return [...S.flagged.values()].map(clone); },
+
+  // citizen OTPs
+  async getOtp(phoneNumber) { return clone(S.otps.get(phoneNumber) || null); },
+  async putOtp(rec) { S.otps.set(rec.phoneNumber, clone(rec)); },
+  async incrementOtpAttempts(phoneNumber, maxAttempts) {
+    const cur = S.otps.get(phoneNumber);
+    if (!cur || (cur.attempts || 0) >= maxAttempts) throw new ConflictError("max otp attempts");
+    cur.attempts = (cur.attempts || 0) + 1;
+    return cur.attempts;
+  },
+  async deleteOtp(phoneNumber) { S.otps.delete(phoneNumber); },
+
+  // citizen auth sessions (JWT jti)
+  async putAuthSession(rec) { S.authSessions.set(rec.jti, clone(rec)); },
+  async getAuthSession(jti) { return clone(S.authSessions.get(jti) || null); },
+  async revokeAuthSession(jti) {
+    const s = S.authSessions.get(jti);
+    if (s) s.revoked = true;
+  },
+
+  // registered devices & preferences
+  async findDeviceByTokenHash(tokenHash) {
+    for (const d of S.devices.values()) {
+      if (d.tokenHash === tokenHash) return clone(d);
+    }
+    return null;
+  },
+  async getDevice(deviceId) { return clone(S.devices.get(deviceId) || null); },
+  async listDevicesByOwner(ownerUserId) {
+    return [...S.devices.values()].filter((d) => d.ownerUserId === ownerUserId).map(clone);
+  },
+  async putDevice(dev) {
+    if (S.devices.has(dev.deviceId)) throw new ConflictError("device exists");
+    S.devices.set(dev.deviceId, clone(dev));
+    return clone(dev);
+  },
+  async updateDeviceToken(deviceId, ownerUserId, { fcmToken, tokenHash, appVersion, platform }) {
+    const cur = S.devices.get(deviceId);
+    if (!cur) throw new NotFoundError("unknown device");
+    if (cur.ownerUserId !== ownerUserId) throw new ConflictError("device ownership mismatch");
+    Object.assign(cur, { fcmToken, tokenHash, appVersion, platform, updatedAt: new Date().toISOString() });
+    return clone(cur);
+  },
+  async updateDevicePreferences(deviceId, ownerUserId, { pushAlertsEnabled, smsAlertsEnabled }) {
+    const cur = S.devices.get(deviceId);
+    if (!cur) throw new NotFoundError("unknown device");
+    if (cur.ownerUserId !== ownerUserId) throw new ConflictError("device ownership mismatch");
+    Object.assign(cur, { pushAlertsEnabled, smsAlertsEnabled, updatedAt: new Date().toISOString() });
+    return clone(cur);
+  },
+  async deleteDevice(deviceId, ownerUserId) {
+    const cur = S.devices.get(deviceId);
+    if (!cur) throw new NotFoundError("unknown device");
+    if (cur.ownerUserId !== ownerUserId) throw new ConflictError("device ownership mismatch");
+    S.devices.delete(deviceId);
+  },
+
+  // consent-based device location
+  async putDeviceLocation(loc) {
+    S.deviceLocations.set(loc.ownerUserId, clone(loc));
+    return clone(loc);
+  },
+  async getDeviceLocation(ownerUserId) { return clone(S.deviceLocations.get(ownerUserId) || null); },
+
+  // shared rate limiter (matches DynamoDB atomic fixed-window semantics)
+  async consumeRateLimit(rateKey, windowMs, maxRequests, nowMs = Date.now()) {
+    const cur = S.rateLimits.get(rateKey);
+    if (!cur || cur.resetAtMs <= nowMs) {
+      const resetAtMs = nowMs + windowMs;
+      S.rateLimits.set(rateKey, { rateKey, count: 1, resetAtMs });
+      return { allowed: true, count: 1, resetAtMs, retryAfterSec: 0 };
+    }
+    if (cur.count >= maxRequests) {
+      return {
+        allowed: false,
+        count: cur.count,
+        resetAtMs: cur.resetAtMs,
+        retryAfterSec: Math.max(1, Math.ceil((cur.resetAtMs - nowMs) / 1000)),
+      };
+    }
+    cur.count += 1;
+    return { allowed: true, count: cur.count, resetAtMs: cur.resetAtMs, retryAfterSec: 0 };
+  },
   // test-only
   _debug: {
     tamperAudit(id, seq, payloadSummary) { const e = (S.audit.get(id) || []).find((x) => x.seq === seq); if (e) e.payloadSummary = payloadSummary; return !!e; },

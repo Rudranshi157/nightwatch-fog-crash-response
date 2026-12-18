@@ -13,6 +13,11 @@ Parameters:
     NoEcho: true
     MinLength: 20
     Description: API key for the simulator (min 20 chars)
+  PublicVoiceApiKey:
+    Type: String
+    NoEcho: true
+    Default: ''
+    Description: Optional scoped API key for Citizen Voice UI (POST /reports only, min 20 chars when set)
   AiServiceUrl:
     Type: String
     Default: ''
@@ -29,9 +34,36 @@ Parameters:
     Type: String
     Default: '*'
     Description: Amplify app URL once known, for example https://main.abc123.amplifyapp.com
+  JwtSecret:
+    Type: String
+    NoEcho: true
+    Default: ''
+    Description: HMAC-SHA256 secret for citizen JWTs (min 32 random chars in production / SSM SecureString)
+  CitizenIncidentRadiusKm:
+    Type: Number
+    Default: 10
+    Description: Default nearby incident radius (km) for citizen GET /incidents?lat=&lng=
+  OtpProvider:
+    Type: String
+    Default: 'none'
+    AllowedValues: ['none', 'sns']
+    Description: SMS OTP delivery provider ('sns' requires DLT env vars)
+  SpeechProvider:
+    Type: String
+    Default: 'none'
+    AllowedValues: ['none', 'custom']
+    Description: Speech transcription provider ('custom' requires SpeechProviderUrl)
+  SpeechProviderUrl:
+    Type: String
+    Default: ''
+  SpeechProviderKey:
+    Type: String
+    NoEcho: true
+    Default: ''
 
 Conditions:
   HasAlertEmail: !Not [!Equals [!Ref AlertEmail, '']]
+  HasPublicVoiceKey: !Not [!Equals [!Ref PublicVoiceApiKey, '']]
 
 Globals:
   Function:
@@ -48,6 +80,12 @@ Globals:
         AUDIT_TABLE: !Ref AuditTable
         FLAGGED_TABLE: !Ref FlaggedTable
         COUNTERS_TABLE: !Ref CountersTable
+        SESSIONS_TABLE: !Ref SessionsTable
+        OTPS_TABLE: !Ref OtpsTable
+        AUTH_SESSIONS_TABLE: !Ref AuthSessionsTable
+        DEVICES_TABLE: !Ref DevicesTable
+        DEVICE_LOCATIONS_TABLE: !Ref DeviceLocationsTable
+        RATE_LIMITS_TABLE: !Ref RateLimitsTable
         QUEUE_URL: !Ref ReportQueue
         SNS_TOLL_ARN: !Ref TollTopic
         SNS_AMBULANCE_ARN: !Ref AmbulanceTopic
@@ -58,6 +96,13 @@ Globals:
         AI_TIMEOUT_MS: '8000'
         OPERATOR_API_KEY: !Ref OperatorApiKey
         SIMULATOR_API_KEY: !Ref SimulatorApiKey
+        PUBLIC_VOICE_API_KEY: !Ref PublicVoiceApiKey
+        CITIZEN_INCIDENT_RADIUS_KM: !Ref CitizenIncidentRadiusKm
+        JWT_SECRET: !Ref JwtSecret
+        OTP_PROVIDER: !Ref OtpProvider
+        SPEECH_PROVIDER: !Ref SpeechProvider
+        SPEECH_PROVIDER_URL: !Ref SpeechProviderUrl
+        SPEECH_PROVIDER_KEY: !Ref SpeechProviderKey
         CORS_ORIGIN: !Ref CorsOrigin
 
 Resources:
@@ -67,22 +112,20 @@ Resources:
     Properties:
       StageName: prod
       Cors:
-        AllowMethods: "'GET,POST,PATCH,OPTIONS'"
-        AllowHeaders: "'Content-Type,x-api-key'"
+        AllowMethods: "'GET,POST,PATCH,DELETE,OPTIONS'"
+        AllowHeaders: "'Content-Type,x-api-key,Authorization,Idempotency-Key'"
         AllowOrigin: !Sub "'${CorsOrigin}'"
-      Auth:
-        ApiKeyRequired: true
       GatewayResponses:
         DEFAULT_4XX:
           ResponseParameters:
             Headers:
               Access-Control-Allow-Origin: !Sub "'${CorsOrigin}'"
-              Access-Control-Allow-Headers: "'Content-Type,x-api-key'"
+              Access-Control-Allow-Headers: "'Content-Type,x-api-key,Authorization,Idempotency-Key'"
         DEFAULT_5XX:
           ResponseParameters:
             Headers:
               Access-Control-Allow-Origin: !Sub "'${CorsOrigin}'"
-              Access-Control-Allow-Headers: "'Content-Type,x-api-key'"
+              Access-Control-Allow-Headers: "'Content-Type,x-api-key,Authorization,Idempotency-Key'"
 
   OperatorKey:
     Type: AWS::ApiGateway::ApiKey
@@ -101,11 +144,34 @@ Resources:
         - RestApiId: !Ref Api
           StageName: !Ref Api.Stage
 
-  # Throttling keeps a 300-report burst (or a runaway script) from flooding the account.
-  UsagePlan:
+  PublicVoiceKey:
+    Type: AWS::ApiGateway::ApiKey
+    Condition: HasPublicVoiceKey
+    Properties:
+      Enabled: true
+      Value: !Ref PublicVoiceApiKey
+      StageKeys:
+        - RestApiId: !Ref Api
+          StageName: !Ref Api.Stage
+
+  # Separate usage plans prevent a simulator burst from starving operator dashboard polling or voice SOS.
+  OperatorUsagePlan:
     Type: AWS::ApiGateway::UsagePlan
     Properties:
-      UsagePlanName: !Sub '${AWS::StackName}-plan'
+      UsagePlanName: !Sub '${AWS::StackName}-operator-plan'
+      ApiStages:
+        - ApiId: !Ref Api
+          Stage: !Ref Api.Stage
+      Throttle:
+        RateLimit: 30
+        BurstLimit: 60
+      Quota:
+        Limit: 50000
+        Period: DAY
+  SimulatorUsagePlan:
+    Type: AWS::ApiGateway::UsagePlan
+    Properties:
+      UsagePlanName: !Sub '${AWS::StackName}-simulator-plan'
       ApiStages:
         - ApiId: !Ref Api
           Stage: !Ref Api.Stage
@@ -115,18 +181,39 @@ Resources:
       Quota:
         Limit: 50000
         Period: DAY
+  PublicUsagePlan:
+    Type: AWS::ApiGateway::UsagePlan
+    Condition: HasPublicVoiceKey
+    Properties:
+      UsagePlanName: !Sub '${AWS::StackName}-public-voice-plan'
+      ApiStages:
+        - ApiId: !Ref Api
+          Stage: !Ref Api.Stage
+      Throttle:
+        RateLimit: 20
+        BurstLimit: 40
+      Quota:
+        Limit: 20000
+        Period: DAY
   OperatorPlanKey:
     Type: AWS::ApiGateway::UsagePlanKey
     Properties:
       KeyId: !Ref OperatorKey
       KeyType: API_KEY
-      UsagePlanId: !Ref UsagePlan
+      UsagePlanId: !Ref OperatorUsagePlan
   SimulatorPlanKey:
     Type: AWS::ApiGateway::UsagePlanKey
     Properties:
       KeyId: !Ref SimulatorKey
       KeyType: API_KEY
-      UsagePlanId: !Ref UsagePlan
+      UsagePlanId: !Ref SimulatorUsagePlan
+  PublicPlanKey:
+    Type: AWS::ApiGateway::UsagePlanKey
+    Condition: HasPublicVoiceKey
+    Properties:
+      KeyId: !Ref PublicVoiceKey
+      KeyType: API_KEY
+      UsagePlanId: !Ref PublicUsagePlan
 
   # ---------------- Lambdas ----------------
   ApiFunction:
@@ -142,6 +229,12 @@ Resources:
         - DynamoDBCrudPolicy: { TableName: !Ref FogTable }
         - DynamoDBCrudPolicy: { TableName: !Ref FlaggedTable }
         - DynamoDBCrudPolicy: { TableName: !Ref CountersTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref SessionsTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref OtpsTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref AuthSessionsTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref DevicesTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref DeviceLocationsTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref RateLimitsTable }
         - SQSSendMessagePolicy: { QueueName: !GetAtt ReportQueue.QueueName }
         - SNSPublishMessagePolicy: { TopicName: !GetAtt TollTopic.TopicName }
         - SNSPublishMessagePolicy: { TopicName: !GetAtt AmbulanceTopic.TopicName }
@@ -170,6 +263,8 @@ Resources:
             RestApiId: !Ref Api
             Path: /{proxy+}
             Method: ANY
+            Auth:
+              ApiKeyRequired: false
 
   WorkerFunction:
     Type: AWS::Serverless::Function
@@ -222,12 +317,18 @@ Resources:
         - { AttributeName: reportId, AttributeType: S }
         - { AttributeName: timeBucket, AttributeType: S }
         - { AttributeName: receivedAt, AttributeType: S }
+        - { AttributeName: clientSessionId, AttributeType: S }
       KeySchema:
         - { AttributeName: reportId, KeyType: HASH }
       GlobalSecondaryIndexes:
         - IndexName: byBucket
           KeySchema:
             - { AttributeName: timeBucket, KeyType: HASH }
+            - { AttributeName: receivedAt, KeyType: RANGE }
+          Projection: { ProjectionType: ALL }
+        - IndexName: ClientSessionIndex
+          KeySchema:
+            - { AttributeName: clientSessionId, KeyType: HASH }
             - { AttributeName: receivedAt, KeyType: RANGE }
           Projection: { ProjectionType: ALL }
   IncidentsTable:
@@ -270,6 +371,61 @@ Resources:
       BillingMode: PAY_PER_REQUEST
       AttributeDefinitions: [{ AttributeName: name, AttributeType: S }]
       KeySchema: [{ AttributeName: name, KeyType: HASH }]
+  SessionsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{ AttributeName: sessionKey, AttributeType: S }]
+      KeySchema: [{ AttributeName: sessionKey, KeyType: HASH }]
+      TimeToLiveSpecification: { AttributeName: ttl, Enabled: true }
+  OtpsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{ AttributeName: phoneNumber, AttributeType: S }]
+      KeySchema: [{ AttributeName: phoneNumber, KeyType: HASH }]
+      TimeToLiveSpecification: { AttributeName: ttl, Enabled: true }
+  AuthSessionsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{ AttributeName: jti, AttributeType: S }]
+      KeySchema: [{ AttributeName: jti, KeyType: HASH }]
+      TimeToLiveSpecification: { AttributeName: ttl, Enabled: true }
+  DevicesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: deviceId, AttributeType: S }
+        - { AttributeName: ownerUserId, AttributeType: S }
+        - { AttributeName: updatedAt, AttributeType: S }
+        - { AttributeName: tokenHash, AttributeType: S }
+      KeySchema: [{ AttributeName: deviceId, KeyType: HASH }]
+      GlobalSecondaryIndexes:
+        - IndexName: byOwner
+          KeySchema:
+            - { AttributeName: ownerUserId, KeyType: HASH }
+            - { AttributeName: updatedAt, KeyType: RANGE }
+          Projection: { ProjectionType: ALL }
+        - IndexName: byTokenHash
+          KeySchema:
+            - { AttributeName: tokenHash, KeyType: HASH }
+          Projection: { ProjectionType: ALL }
+  DeviceLocationsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{ AttributeName: ownerUserId, AttributeType: S }]
+      KeySchema: [{ AttributeName: ownerUserId, KeyType: HASH }]
+      TimeToLiveSpecification: { AttributeName: ttl, Enabled: true }
+  RateLimitsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{ AttributeName: rateKey, AttributeType: S }]
+      KeySchema: [{ AttributeName: rateKey, KeyType: HASH }]
+      TimeToLiveSpecification: { AttributeName: ttl, Enabled: true }
   AuditTable:
     Type: AWS::DynamoDB::Table
     Properties:
@@ -352,6 +508,12 @@ Outputs:
   RespondersTable: { Value: !Ref RespondersTable }
   FogTable: { Value: !Ref FogTable }
   AuditTable: { Value: !Ref AuditTable }
+  SessionsTable: { Value: !Ref SessionsTable }
+  OtpsTable: { Value: !Ref OtpsTable }
+  AuthSessionsTable: { Value: !Ref AuthSessionsTable }
+  DevicesTable: { Value: !Ref DevicesTable }
+  DeviceLocationsTable: { Value: !Ref DeviceLocationsTable }
+  RateLimitsTable: { Value: !Ref RateLimitsTable }
   TollTopicArn: { Value: !Ref TollTopic }
   AmbulanceTopicArn: { Value: !Ref AmbulanceTopic }
   PoliceTopicArn: { Value: !Ref PoliceTopic }

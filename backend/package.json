@@ -9,17 +9,18 @@
     "seed": "STORAGE=dynamo node scripts/seed.js",
     "burst": "node scripts/burst.js"
   },
-  "engines": { "node": ">=22" },
-  "dependencies": {
-    "express": "^4.19.2",
-    "serverless-http": "^3.2.0",
-    "zod": "^3.23.8"
+  "engines": {
+    "node": ">=22"
   },
-  "devDependencies": {
+  "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.600.0",
     "@aws-sdk/client-s3": "^3.600.0",
     "@aws-sdk/client-sns": "^3.600.0",
     "@aws-sdk/client-sqs": "^3.600.0",
-    "@aws-sdk/lib-dynamodb": "^3.600.0"
+    "@aws-sdk/lib-dynamodb": "^3.600.0",
+    "cors": "^2.8.6",
+    "express": "^4.19.2",
+    "serverless-http": "^3.2.0",
+    "zod": "^3.23.8"
   }
 }

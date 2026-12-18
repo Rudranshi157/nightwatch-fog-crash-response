@@ -1,42 +1,262 @@
+import math
+import time
+from typing import Optional
+
+from app.cluster import normalize_direction
 from app.schemas import (
     AlertTexts,
     PlanRequest,
     PlanResponse,
     ProposedUnit,
+    Responder,
+    Severity,
     UpstreamWarningZone,
 )
 
+REACTION_TIME_S = 1.5
+WET_FOG_MU = 0.3
+GRAVITY_MPS2 = 9.81
+RESPONDER_FOG_SPEED_KMPH = 40.0
+
+
+def compute_safe_speed_kmph(
+    visibility_m: float,
+    reaction_s: float = REACTION_TIME_S,
+    mu: float = WET_FOG_MU,
+    g: float = GRAVITY_MPS2,
+) -> int:
+    """Solve v*t + v^2/(2*mu*g) = visibility_m and round DOWN to a 5 km/h sign step (min 10)."""
+    vis = max(0.0, float(visibility_m))
+    a = 1.0 / (2.0 * mu * g)
+    v_mps = (-reaction_s + math.sqrt(reaction_s * reaction_s + 4.0 * a * vis)) / (2.0 * a)
+    v_kmph = v_mps * 3.6
+    rounded = math.floor(v_kmph / 5.0) * 5
+    return max(10, int(rounded))
+
+
+def compute_zone_length_km(visibility_m: float) -> int:
+    """Upstream warning zone length: <30 m -> 4 km, 30-100 m -> 3 km, >100 m -> 2 km."""
+    if visibility_m < 30:
+        return 4
+    if visibility_m <= 100:
+        return 3
+    return 2
+
+
+def compute_severity(req: PlanRequest) -> Severity:
+    """Deterministic severity rules matching NightWatch triage policy."""
+    facts = req.incident.extractedFacts
+    if facts.fire or facts.trapped or facts.vehicleCount >= 3:
+        return "CRITICAL"
+    if facts.injuries or facts.vehicleCount == 2 or bool(req.incident.hasVictimSOS):
+        return "HIGH"
+    if facts.vehicleCount == 1:
+        return "MEDIUM"
+    if req.incident.confidenceLevel == "LOW" or req.incident.reportCount <= 1:
+        return "LOW"
+    return "MEDIUM"
+
+
+def _responder_matches_direction(responder: Responder, canon_dir: Optional[str]) -> bool:
+    resp_dir = normalize_direction(responder.direction)
+    if resp_dir is None or canon_dir is None:
+        return True
+    return resp_dir == canon_dir
+
+
+def _select_nearest_unit(
+    responders: list[Responder],
+    unit_type: str,
+    incident_km: float,
+    canon_dir: Optional[str],
+) -> Optional[Responder]:
+    candidates = [
+        r
+        for r in responders
+        if r.type == unit_type
+        and r.status == "AVAILABLE"
+        and _responder_matches_direction(r, canon_dir)
+    ]
+    if not candidates:
+        return None
+
+    def _sort_key(r: Responder) -> tuple[float, int, str]:
+        dist = abs(float(r.kmMarker) - incident_km)
+        # Prefer upstream units on exact distance tie
+        is_upstream = 0 if (
+            (canon_dir != "DOWN" and float(r.kmMarker) <= incident_km)
+            or (canon_dir == "DOWN" and float(r.kmMarker) >= incident_km)
+        ) else 1
+        return (dist, is_upstream, r.unitId)
+
+    candidates.sort(key=_sort_key)
+    return candidates[0]
+
+
+def _select_upstream_toll(
+    responders: list[Responder],
+    start_km: float,
+    end_km: float,
+    incident_km: float,
+    canon_dir: Optional[str],
+) -> Optional[str]:
+    tolls = [
+        r
+        for r in responders
+        if r.type == "TOLL" and _responder_matches_direction(r, canon_dir)
+    ]
+    if not tolls:
+        tolls = [r for r in responders if r.type == "TOLL"]
+    if not tolls:
+        return None
+
+    upstream_edge = end_km if canon_dir == "DOWN" else start_km
+
+    def _toll_key(r: Responder) -> tuple[int, float, str]:
+        km = float(r.kmMarker)
+        is_behind = 0 if (
+            (canon_dir != "DOWN" and km <= incident_km)
+            or (canon_dir == "DOWN" and km >= incident_km)
+        ) else 1
+        return (is_behind, abs(km - upstream_edge), r.unitId)
+
+    tolls.sort(key=_toll_key)
+    chosen = tolls[0]
+    return chosen.name or chosen.unitId
+
+
+def _eta_minutes(unit_km: float, incident_km: float) -> int:
+    dist_km = abs(float(unit_km) - float(incident_km))
+    # Standard half-up rounding at 40 km/h safe fog speed, minimum 1 minute
+    minutes = math.floor((dist_km / RESPONDER_FOG_SPEED_KMPH) * 60.0 + 0.5)
+    return max(1, int(minutes))
+
+
+def _trim_alert(text: str, max_len: int = 320) -> str:
+    if len(text) <= max_len:
+        return text
+    return text[: max_len - 3].rstrip() + "..."
+
 
 def build_plan(req: PlanRequest) -> PlanResponse:
-    # TODO(C): 1) safe speed from v*t + v^2/(2*mu*g) = visibility (t=1.5 s, mu=0.3), rounded
-    # down  2) warning zone length: <30 m 4 km, 30-100 m 3 km, >100 m 2 km  3) nearest
-    # AVAILABLE ambulance and police along the KM line on the correct carriageway, ETA at 40 km/h
-    # 4) severity rules  5) alertTexts for toll, ambulance, police AND softWarning  6) reasoning
+    """Deterministic physics-based response planner (100% rule-based, zero LLM)."""
+    started = time.perf_counter()
+    inc = req.incident
+    vis = float(req.fogVisibilityMeters)
+    raw_dir = req.direction or inc.location.direction or "UP"
+    canon_dir = normalize_direction(raw_dir)
+    km = float(inc.location.kmMarker)
+
+    safe_speed = compute_safe_speed_kmph(vis)
+    zone_len = compute_zone_length_km(vis)
+    if canon_dir == "DOWN":
+        start_km = inc.location.kmMarker
+        end_km = inc.location.kmMarker + zone_len
+    else:
+        start_km = inc.location.kmMarker - zone_len
+        end_km = inc.location.kmMarker
+
+    toll_plaza = _select_upstream_toll(
+        req.responders,
+        start_km=float(start_km),
+        end_km=float(end_km),
+        incident_km=km,
+        canon_dir=canon_dir,
+    )
+    severity = compute_severity(req)
+    location_unknown = bool(inc.locationUnknown)
+
+    if location_unknown:
+        amb_unit = None
+        pol_unit = None
+    else:
+        amb_unit = _select_nearest_unit(req.responders, "AMBULANCE", km, canon_dir)
+        pol_unit = _select_nearest_unit(req.responders, "POLICE", km, canon_dir)
+
+    facts = inc.extractedFacts
+    vis_label = int(vis) if vis.is_integer() else round(vis, 1)
+    fire_clause = " and fire hazard" if facts.fire else ""
+    approach_advice = (
+        f"Approach from the upstream side using the shoulder lane and stop 200 m before the incident"
+        f" due to {vis_label} m fog{fire_clause}."
+    )
+
+    ambulance = (
+        ProposedUnit(
+            unitId=amb_unit.unitId,
+            etaMinutes=_eta_minutes(amb_unit.kmMarker, km),
+            approachAdvice=approach_advice,
+        )
+        if amb_unit is not None
+        else None
+    )
+    police = (
+        ProposedUnit(
+            unitId=pol_unit.unitId,
+            etaMinutes=_eta_minutes(pol_unit.kmMarker, km),
+        )
+        if pol_unit is not None
+        else None
+    )
+
+    if facts.trapped:
+        casualty_note = "trapped people reported"
+    elif facts.injuries:
+        casualty_note = "injuries reported"
+    else:
+        casualty_note = "no injuries mentioned"
+
+    diversion_km = end_km if canon_dir == "DOWN" else start_km
+    coords = f"{inc.location.lat}, {inc.location.lon}"
+    toll_alert = _trim_alert(
+        f"Dense fog pileup ahead at KM {inc.location.kmMarker}. "
+        f"Reduce speed to {safe_speed} km/h. Divert lane. Zone KM {start_km}-{end_km}."
+    )
+    amb_alert = _trim_alert(
+        f"{inc.incidentId}: KM {inc.location.kmMarker} ({coords}), {casualty_note}. "
+        f"Approach via upstream shoulder lane, stop 200 m before."
+    )
+    pol_alert = _trim_alert(
+        f"{inc.incidentId}: KM {inc.location.kmMarker} ({coords}), {facts.vehicleCount} vehicle(s), "
+        f"severity {severity}. Set up diversion at KM {diversion_km}."
+    )
+    soft_warning = _trim_alert(
+        f"Fog incident reported ahead near KM {inc.location.kmMarker}. "
+        f"Slow down to {safe_speed} km/h and drive with hazard lights."
+    )
+
+    reason_parts = [
+        f"Visibility {vis_label} m gives {safe_speed} km/h safe speed and a {zone_len} km upstream zone ({raw_dir})."
+    ]
+    if location_unknown:
+        reason_parts.append("Manual location callback required (locationUnknown=true); KM-based unit dispatch omitted.")
+    else:
+        if ambulance is not None:
+            reason_parts.append(f"Nearest available ambulance {ambulance.unitId} (ETA {ambulance.etaMinutes} min).")
+        else:
+            reason_parts.append("No available ambulance on matching carriageway.")
+        if police is not None:
+            reason_parts.append(f"Nearest available police {police.unitId} (ETA {police.etaMinutes} min).")
+        else:
+            reason_parts.append("No available police unit on matching carriageway.")
+
+    latency_ms = max(1, int((time.perf_counter() - started) * 1000))
     return PlanResponse(
-        safeSpeedKmph=25,
+        safeSpeedKmph=safe_speed,
         upstreamWarningZone=UpstreamWarningZone(
-            startKm=38,
-            endKm=42,
-            tollPlaza="Pari Toll Plaza",
+            startKm=start_km,
+            endKm=end_km,
+            tollPlaza=toll_plaza,
         ),
-        severity="CRITICAL",
-        ambulance=ProposedUnit(
-            unitId="AMB-KM35-02",
-            etaMinutes=11,
-            approachAdvice=(
-                "Approach from the upstream side using the shoulder lane "
-                "and stop 200 m before the incident."
-            ),
-        ),
-        police=ProposedUnit(
-            unitId="POL-KM40-01",
-            etaMinutes=3,
-        ),
+        severity=severity,
+        ambulance=ambulance,
+        police=police,
         alertTexts=AlertTexts(
-            toll="Dense fog pileup ahead at KM 42. Reduce speed to 25 km/h. Divert lane.",
-            ambulance="INC-2026-101: KM 42 (28.636, 77.2), trapped people reported. Approach via shoulder lane.",
-            police="INC-2026-101: KM 42, 3 vehicle(s), severity CRITICAL. Set up diversion at KM 38.",
-            softWarning="Fog accident reported ahead near KM 42. Slow down to 25 km/h.",
+            toll=toll_alert,
+            ambulance=amb_alert,
+            police=pol_alert,
+            softWarning=soft_warning,
         ),
-        reasoning="STUB: fixed plan from docs/plan-response.json (Member C logic not yet implemented).",
+        reasoning=" ".join(reason_parts),
+        latencyMs=latency_ms,
     )

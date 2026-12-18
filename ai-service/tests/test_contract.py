@@ -47,24 +47,36 @@ def test_health_endpoint() -> None:
     assert res.json()["ok"] is True
 
 
-def test_cluster_endpoint_returns_valid_stub_response() -> None:
+def test_cluster_endpoint_returns_valid_response(monkeypatch) -> None:
+    monkeypatch.delenv("BEDROCK_MODEL_ID", raising=False)
     payload = json.loads((DOCS_DIR / "cluster-request.json").read_text(encoding="utf-8"))
     res = client.post("/cluster", json=payload)
     assert res.status_code == 200
     parsed = ClusterResponse.model_validate(res.json())
-    assert parsed.decision == "NEW_INCIDENT"
+    assert parsed.decision == "MERGE"
+    assert parsed.incidentId == "INC-2026-101"
+    assert parsed.extractedFacts.fire is True
+    assert parsed.extractedFacts.trapped is True
+    assert parsed.extractedFacts.vehicleCount == 3
+    assert parsed.severityHint == "CRITICAL"
     assert parsed.usedLLM is False
-    assert "STUB" in parsed.reasoning
 
 
-def test_plan_endpoint_returns_valid_stub_response() -> None:
+def test_plan_endpoint_returns_valid_response() -> None:
     payload = json.loads((DOCS_DIR / "plan-request.json").read_text(encoding="utf-8"))
     res = client.post("/plan", json=payload)
     assert res.status_code == 200
     parsed = PlanResponse.model_validate(res.json())
     assert parsed.safeSpeedKmph == 25
+    assert parsed.upstreamWarningZone.startKm == 38
+    assert parsed.upstreamWarningZone.endKm == 42
+    assert parsed.upstreamWarningZone.tollPlaza == "Pari Toll Plaza"
+    assert parsed.severity == "CRITICAL"
+    assert parsed.ambulance is not None and parsed.ambulance.unitId == "AMB-KM35-02"
+    assert parsed.ambulance.etaMinutes == 11
+    assert parsed.police is not None and parsed.police.unitId == "POL-KM40-01"
+    assert parsed.police.etaMinutes == 3
     assert parsed.alertTexts.softWarning
-    assert "STUB" in parsed.reasoning
     assert res.json()["police"].get("approachAdvice") is None
     assert "approachAdvice" not in res.json()["police"]
 
