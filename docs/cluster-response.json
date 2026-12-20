@@ -1,0 +1,13 @@
+{
+  "decision": "MERGE",
+  "incidentId": "INC-2026-101",
+  "center": { "lat": 28.636, "lon": 77.2, "kmMarker": 42, "direction": "UP" },
+  "reportCount": 3,
+  "confidence": 0.61,
+  "confidenceLevel": "MEDIUM",
+  "extractedFacts": { "vehicleCount": 3, "fire": true, "injuries": false, "trapped": true },
+  "severityHint": "CRITICAL",
+  "summary": "3 reports describe a fog pileup with fire near KM 42.",
+  "reasoning": "Within 0.01 km and 5 min of INC-2026-101, same carriageway; text agrees on collision.",
+  "usedLLM": true
+}

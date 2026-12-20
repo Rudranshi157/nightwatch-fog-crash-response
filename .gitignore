@@ -17,8 +17,7 @@ __pycache__/
 **/.expo/
 
 # NightWatch private documents and prompts
-docs/
-app-frontend/docs/
+*.md
 app-frontend/Naitra_Android_App_Master_Prompt.md
 
 # Private and sensitive files
