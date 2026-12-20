@@ -4,6 +4,7 @@ import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import {
+  ActionButton,
   AppHeader,
   HeroActionCard,
   LocationRationaleDialog,
@@ -55,6 +56,7 @@ import { colors, radii, spacing } from '../../theme';
 import type { RootStackParamList } from '../../types/navigation';
 import { AlertPreferencesModal } from './AlertPreferencesModal';
 import { AuthSessionModal } from './AuthSessionModal';
+import { CitizenInboxModal } from './CitizenInboxModal';
 import { IncidentDetailModal } from './IncidentDetailModal';
 
 export type EmergencyHomeProps = NativeStackScreenProps<
@@ -68,6 +70,12 @@ export const EmergencyHomeScreen: React.FC<EmergencyHomeProps> = ({
   const language = useReportingStore((s) => s.language);
   const setLanguage = useReportingStore((s) => s.setLanguage);
   const eyewitnessDraft = useReportingStore((s) => s.eyewitnessDraft);
+  const nearbyLocationConsent = useReportingStore(
+    (s) => s.nearbyLocationConsent,
+  );
+  const setNearbyLocationConsent = useReportingStore(
+    (s) => s.setNearbyLocationConsent,
+  );
 
   const gpsState = useTransientUiStore((s) => s.gpsState);
   const locationReading = useTransientUiStore((s) => s.locationReading);
@@ -86,6 +94,7 @@ export const EmergencyHomeScreen: React.FC<EmergencyHomeProps> = ({
   const [nearbyIncidents, setNearbyIncidents] = useState<NearbyIncident[]>([]);
   const [alertsLoading, setAlertsLoading] = useState(false);
   const [alertsStatusMsg, setAlertsStatusMsg] = useState<string | null>(null);
+  const [consentDeclined, setConsentDeclined] = useState(false);
   const [fogSegments, setFogSegments] = useState<FogSegmentReading[]>([]);
   const [responderSummary, setResponderSummary] =
     useState<ResponderSummary | null>(null);
@@ -96,6 +105,7 @@ export const EmergencyHomeScreen: React.FC<EmergencyHomeProps> = ({
   const [authSession, setAuthSession] = useState<AuthSessionMeta | null>(null);
   const [authModalVisible, setAuthModalVisible] = useState(false);
   const [prefsModalVisible, setPrefsModalVisible] = useState(false);
+  const [inboxModalVisible, setInboxModalVisible] = useState(false);
   const [selectedIncident, setSelectedIncident] =
     useState<NearbyIncident | null>(null);
   const [selectedIncidentId, setSelectedIncidentId] = useState<string | null>(
@@ -113,7 +123,17 @@ export const EmergencyHomeScreen: React.FC<EmergencyHomeProps> = ({
     : undefined;
 
   const loadAlerts = useCallback(
-    async (coords?: { latitude: number; longitude: number }) => {
+    async (
+      coords?: { latitude: number; longitude: number },
+      consentOverride?: boolean,
+    ) => {
+      const hasConsent = consentOverride ?? nearbyLocationConsent;
+      if (!hasConsent) {
+        setNearbyIncidents([]);
+        setAlertsStatusMsg(null);
+        return;
+      }
+
       if (connectivityState === 'offline') {
         setAlertsStatusMsg(
           isHi
@@ -123,9 +143,22 @@ export const EmergencyHomeScreen: React.FC<EmergencyHomeProps> = ({
         return;
       }
 
+      if (!coords) {
+        setNearbyIncidents([]);
+        setAlertsStatusMsg(
+          isHi
+            ? 'आस-पास के अलर्ट के लिए GPS स्थान उपलब्ध नहीं है।'
+            : 'Enable GPS to load nearby incident alerts.',
+        );
+        return;
+      }
+
       setAlertsLoading(true);
       try {
-        const res = await fetchNearbyIncidents(coords);
+        const res = await fetchNearbyIncidents({
+          ...coords,
+          locationConsent: true,
+        });
         if (res.ok) {
           setNearbyIncidents(res.incidents.slice(0, 3));
           setAlertsStatusMsg(null);
@@ -141,8 +174,44 @@ export const EmergencyHomeScreen: React.FC<EmergencyHomeProps> = ({
         setAlertsLoading(false);
       }
     },
-    [connectivityState, isHi, t.home.nearbyAlertsEmpty],
+    [connectivityState, isHi, nearbyLocationConsent, t.home.nearbyAlertsEmpty],
   );
+
+  const handleGrantLocationConsent = async () => {
+    setConsentDeclined(false);
+    setNearbyLocationConsent(true);
+    let reading = locationReading;
+    if (
+      !reading ||
+      reading.status !== 'ready' ||
+      typeof reading.latitude !== 'number' ||
+      typeof reading.longitude !== 'number'
+    ) {
+      reading = await captureForegroundLocation();
+      setLocationReading(reading);
+    }
+    const coords =
+      reading.status === 'ready' &&
+      typeof reading.latitude === 'number' &&
+      typeof reading.longitude === 'number'
+        ? { latitude: reading.latitude, longitude: reading.longitude }
+        : undefined;
+    await loadAlerts(coords, true);
+  };
+
+  const handleDeclineLocationConsent = () => {
+    setNearbyLocationConsent(false);
+    setConsentDeclined(true);
+    setNearbyIncidents([]);
+    setAlertsStatusMsg(null);
+  };
+
+  const handleRevokeLocationConsent = () => {
+    setNearbyLocationConsent(false);
+    setConsentDeclined(false);
+    setNearbyIncidents([]);
+    setAlertsStatusMsg(null);
+  };
 
   const loadBackendContext = useCallback(async () => {
     if (connectivityState === 'offline') {
@@ -413,6 +482,26 @@ export const EmergencyHomeScreen: React.FC<EmergencyHomeProps> = ({
             </NaitraText>
 
             <View style={styles.inlineControlsRow}>
+              {nearbyLocationConsent ? (
+                <StatusChip
+                  testID="home-location-consent-revoke-btn"
+                  label={isHi ? 'स्थान बंद करें' : 'Revoke Location'}
+                  iconName="location-off"
+                  tone="warning"
+                  mono={false}
+                  onPress={handleRevokeLocationConsent}
+                  lang={language}
+                />
+              ) : null}
+              <StatusChip
+                testID="home-citizen-inbox-btn"
+                label={isHi ? 'इनबॉक्स' : 'Inbox'}
+                iconName="inbox"
+                tone="neutral"
+                mono={false}
+                onPress={() => setInboxModalVisible(true)}
+                lang={language}
+              />
               <StatusChip
                 testID="home-alerts-prefs-btn"
                 label={isHi ? 'अलर्ट/SMS' : 'Alerts/SMS'}
@@ -440,7 +529,47 @@ export const EmergencyHomeScreen: React.FC<EmergencyHomeProps> = ({
             </View>
           </View>
 
-          {alertsLoading ? (
+          {!nearbyLocationConsent ? (
+            <View testID="home-location-consent-prompt" style={styles.consentPrompt}>
+              <NaitraText
+                testID="home-location-consent-msg"
+                variant="bodyMd"
+                color={colors.onSurfaceVariant}
+                lang={language}
+              >
+                {consentDeclined
+                  ? isHi
+                    ? 'आस-पास के अलर्ट के लिए स्थान साझा करना बंद है। आप कभी भी अनुमति दे सकते हैं।'
+                    : 'Location sharing for nearby alerts is off. You can enable it anytime.'
+                  : isHi
+                    ? 'आस-पास के 10 किमी राजमार्ग दुर्घटना अलर्ट देखने के लिए अपना स्थान साझा करने की अनुमति दें।'
+                    : 'Share your current location to retrieve nearby highway incident alerts within 10 km.'}
+              </NaitraText>
+              <View style={styles.inlineControlsRow}>
+                <ActionButton
+                  testID="home-location-consent-grant-btn"
+                  label={isHi ? 'अलर्ट की अनुमति दें' : 'Allow Nearby Alerts'}
+                  iconName="my-location"
+                  onPress={() => {
+                    void handleGrantLocationConsent();
+                  }}
+                  variant="primary"
+                  compact
+                  lang={language}
+                />
+                {!consentDeclined ? (
+                  <ActionButton
+                    testID="home-location-consent-decline-btn"
+                    label={isHi ? 'अभी नहीं' : 'Not Now'}
+                    onPress={handleDeclineLocationConsent}
+                    variant="secondary"
+                    compact
+                    lang={language}
+                  />
+                ) : null}
+              </View>
+            </View>
+          ) : alertsLoading ? (
             <ActivityIndicator size="small" color={colors.primary} />
           ) : nearbyIncidents.length > 0 ? (
             <View style={styles.incidentsList}>
@@ -629,7 +758,26 @@ export const EmergencyHomeScreen: React.FC<EmergencyHomeProps> = ({
       <AuthSessionModal
         visible={authModalVisible}
         session={authSession}
-        onSessionChanged={setAuthSession}
+        onSessionChanged={(next) => {
+          setAuthSession(next);
+          if (!next) {
+            setNearbyIncidents([]);
+            setAlertsStatusMsg(null);
+            setConsentDeclined(false);
+          } else if (nearbyLocationConsent) {
+            const coords =
+              locationReading?.status === 'ready' &&
+              !locationReading.isStale &&
+              typeof locationReading.latitude === 'number' &&
+              typeof locationReading.longitude === 'number'
+                ? {
+                    latitude: locationReading.latitude,
+                    longitude: locationReading.longitude,
+                  }
+                : undefined;
+            void loadAlerts(coords, true);
+          }
+        }}
         onClose={() => setAuthModalVisible(false)}
         lang={language}
       />
@@ -637,6 +785,13 @@ export const EmergencyHomeScreen: React.FC<EmergencyHomeProps> = ({
       <AlertPreferencesModal
         visible={prefsModalVisible}
         onClose={() => setPrefsModalVisible(false)}
+        lang={language}
+      />
+
+      <CitizenInboxModal
+        visible={inboxModalVisible}
+        defaultRecipientId={authSession?.deviceId}
+        onClose={() => setInboxModalVisible(false)}
         lang={language}
       />
 
@@ -687,7 +842,11 @@ const styles = StyleSheet.create({
   inlineControlsRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
     gap: spacing.gutterXs,
+  },
+  consentPrompt: {
+    gap: spacing.gutterSm,
   },
   incidentsList: {
     gap: spacing.gutterSm,

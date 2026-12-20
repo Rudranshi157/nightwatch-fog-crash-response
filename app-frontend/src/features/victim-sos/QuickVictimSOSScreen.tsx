@@ -3,7 +3,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RecordingPresets, useAudioRecorder } from 'expo-audio';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, BackHandler, Pressable, StyleSheet, View } from 'react-native';
+import { AppState, BackHandler, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import {
   ActionButton,
@@ -27,7 +27,9 @@ import {
 } from '../../services/location/foregroundLocation';
 import {
   ensureMicrophonePermission,
+  startWebSpeechRecognition,
   transcribeRecordedAudio,
+  type WebSpeechSession,
 } from '../../services/speech/speechAdapter';
 import {
   createIdempotencyKey,
@@ -89,16 +91,26 @@ export const QuickVictimSOSScreen: React.FC<QuickVictimSOSProps> = ({
 
   // Screen-local transient dialog state
   const [discardDialogVisible, setDiscardDialogVisible] = useState(false);
+  const [liveTranscript, setLiveTranscript] = useState('');
   const [voiceFeedback, setVoiceFeedback] = useState<string | null>(null);
   const [rationaleMode, setRationaleMode] = useState<
     'rationale' | 'permanently_denied' | 'services_disabled' | null
   >(null);
 
   const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const webSpeechSessionRef = useRef<WebSpeechSession | null>(null);
+  const activeSpeechSessionIdRef = useRef(0);
   const allowExitRef = useRef(false);
   const pendingBackActionRef = useRef<(() => void) | null>(null);
 
   const t = STRINGS[language];
+
+  const abortWebSpeech = useCallback(() => {
+    activeSpeechSessionIdRef.current += 1;
+    webSpeechSessionRef.current?.abort();
+    webSpeechSessionRef.current = null;
+    setLiveTranscript('');
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
@@ -107,19 +119,21 @@ export const QuickVictimSOSScreen: React.FC<QuickVictimSOSProps> = ({
         setLocationReading(reading);
       });
       return () => {
+        abortWebSpeech();
         resetTransientCapture();
       };
-    }, [resetTransientCapture, setLocationReading]),
+    }, [abortWebSpeech, resetTransientCapture, setLocationReading]),
   );
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
       if (nextState !== 'active') {
+        abortWebSpeech();
         resetTransientCapture();
       }
     });
     return () => subscription.remove();
-  }, [resetTransientCapture]);
+  }, [abortWebSpeech, resetTransientCapture]);
 
   useEffect(() => {
     const unsubscribe = navigation.addListener('beforeRemove', (event) => {
@@ -167,6 +181,7 @@ export const QuickVictimSOSScreen: React.FC<QuickVictimSOSProps> = ({
   const handleSaveAndExit = () => {
     allowExitRef.current = true;
     setDiscardDialogVisible(false);
+    abortWebSpeech();
     resetTransientCapture();
     if (pendingBackActionRef.current) {
       pendingBackActionRef.current();
@@ -180,6 +195,7 @@ export const QuickVictimSOSScreen: React.FC<QuickVictimSOSProps> = ({
     allowExitRef.current = true;
     discardSosDraft();
     setDiscardDialogVisible(false);
+    abortWebSpeech();
     resetTransientCapture();
     if (pendingBackActionRef.current) {
       pendingBackActionRef.current();
@@ -218,6 +234,54 @@ export const QuickVictimSOSScreen: React.FC<QuickVictimSOSProps> = ({
   };
 
   const handleToggleVoiceNote = async () => {
+    if (Platform.OS === 'web') {
+      if (!isMicRecording) {
+        setVoiceFeedback(null);
+        setLiveTranscript('');
+        const sessionId = ++activeSpeechSessionIdRef.current;
+        const session = await startWebSpeechRecognition({
+          language,
+          onInterimResult: (text) => {
+            if (activeSpeechSessionIdRef.current !== sessionId) return;
+            setLiveTranscript(text);
+          },
+          onFinalResult: (transcript) => {
+            if (activeSpeechSessionIdRef.current !== sessionId) return;
+            const cleaned = sanitizeShortText(transcript);
+            if (cleaned) {
+              setSosVoiceTranscript(cleaned);
+              setSosVoiceNote(true);
+            }
+            setVoiceFeedback(null);
+          },
+          onError: (message) => {
+            if (activeSpeechSessionIdRef.current !== sessionId) return;
+            setVoiceFeedback(message);
+          },
+          onEnd: () => {
+            if (activeSpeechSessionIdRef.current !== sessionId) return;
+            webSpeechSessionRef.current = null;
+            setMicRecording(false);
+            setLiveTranscript('');
+          },
+        });
+        if (session && activeSpeechSessionIdRef.current === sessionId) {
+          webSpeechSessionRef.current = session;
+          setMicRecording(true);
+          setSosVoiceNote(true);
+        } else {
+          session?.abort();
+          if (activeSpeechSessionIdRef.current === sessionId) {
+            setMicRecording(false);
+          }
+        }
+        return;
+      }
+
+      webSpeechSessionRef.current?.stop();
+      return;
+    }
+
     if (!isMicRecording) {
       setVoiceFeedback(null);
       const perm = await ensureMicrophonePermission(language);
@@ -259,6 +323,13 @@ export const QuickVictimSOSScreen: React.FC<QuickVictimSOSProps> = ({
       return;
     }
 
+    const activeSpokenFallback =
+      !sosDraft.voiceTranscript && isMicRecording && liveTranscript.trim().length > 0
+        ? sanitizeShortText(liveTranscript, 240)
+        : '';
+    abortWebSpeech();
+    setMicRecording(false);
+
     setIsSubmitting(true);
     try {
       const reading =
@@ -279,10 +350,8 @@ export const QuickVictimSOSScreen: React.FC<QuickVictimSOSProps> = ({
         combinedManualLocation,
       );
 
-      const sanitizedTranscript = sanitizeShortText(
-        sosDraft.voiceTranscript,
-        240,
-      );
+      const sanitizedTranscript =
+        sanitizeShortText(sosDraft.voiceTranscript, 240) || activeSpokenFallback;
       const answeredCount =
         (sosDraft.trappedAnswer ? 1 : 0) +
         (sosDraft.injuredAnswer ? 1 : 0) +
@@ -574,20 +643,28 @@ export const QuickVictimSOSScreen: React.FC<QuickVictimSOSProps> = ({
                 {t.sos.q3}
               </NaitraText>
               <NaitraText
+                testID="sos-voice-status"
                 variant="bodyMd"
                 color={colors.onSurfaceVariant}
                 lang={language}
               >
                 {isMicRecording
-                  ? language === 'hi'
-                    ? 'रिकॉर्डिंग जारी है...'
-                    : 'Recording audio...'
+                  ? liveTranscript ||
+                    (language === 'hi'
+                      ? 'सुन रहे हैं... बोलना पूरा होने पर रोकें।'
+                      : 'Listening... tap Done Listening when finished.')
                   : (voiceFeedback ?? t.sos.q3Sub)}
               </NaitraText>
             </View>
             <ActionButton
               testID="sos-mic-btn"
-              label={isMicRecording ? t.sos.stop : t.sos.speak}
+              label={
+                isMicRecording
+                  ? language === 'hi'
+                    ? 'बोलना पूरा हुआ'
+                    : 'Done Listening'
+                  : t.sos.speak
+              }
               iconName={isMicRecording ? 'stop' : 'mic'}
               onPress={() => {
                 void handleToggleVoiceNote();

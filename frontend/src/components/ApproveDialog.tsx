@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useDialogA11y } from "../hooks/useDialogA11y";
 import type { ApprovalMode, ApproveEdits, Incident } from "../types";
+import { hasValidKm, hasValidWarningZone } from "../utils/location";
 
 interface ApproveDialogProps {
   incident: Incident;
@@ -20,10 +21,13 @@ export function ApproveDialog({
   onConfirm,
 }: ApproveDialogProps) {
   const initialSpeed = incident.safeSpeedKmph ?? 40;
+  const softWarningFallback = (spd: number) =>
+    hasValidKm(incident.location?.kmMarker)
+      ? `Fog accident reported ahead near KM ${incident.location.kmMarker}. Slow down to ${spd} km/h.`
+      : `Fog accident reported ahead. Slow down to ${spd} km/h.`;
   const initialWarning =
     mode === "SOFT_WARNING"
-      ? incident.alertTexts?.softWarning ||
-        `Fog accident reported ahead near KM ${incident.location.kmMarker}. Slow down to ${initialSpeed} km/h.`
+      ? incident.alertTexts?.softWarning || softWarningFallback(initialSpeed)
       : incident.alertTexts?.toll || "";
 
   const [safeSpeed, setSafeSpeed] = useState<string>(String(initialSpeed));
@@ -38,8 +42,7 @@ export function ApproveDialog({
     setSafeSpeed(String(spd));
     setWarningText(
       mode === "SOFT_WARNING"
-        ? incident.alertTexts?.softWarning ||
-            `Fog accident reported ahead near KM ${incident.location.kmMarker}. Slow down to ${spd} km/h.`
+        ? incident.alertTexts?.softWarning || softWarningFallback(spd)
         : incident.alertTexts?.toll || ""
     );
   }, [mode, incident]);
@@ -100,12 +103,14 @@ export function ApproveDialog({
             <ul className="mt-2 space-y-1.5 text-xs text-slate-200">
               <li>
                 <span className="font-mono text-sky-300">SNS:toll</span> -{" "}
-                {incident.upstreamWarningZone
+                {hasValidWarningZone(incident.upstreamWarningZone)
                   ? `KM ${incident.upstreamWarningZone.startKm} to KM ${incident.upstreamWarningZone.endKm}` +
                     (incident.upstreamWarningZone.tollPlaza
                       ? ` (${incident.upstreamWarningZone.tollPlaza})`
                       : "")
-                  : `KM ${incident.location.kmMarker}`}
+                  : hasValidKm(incident.location?.kmMarker)
+                    ? `KM ${incident.location.kmMarker}`
+                    : "Location verification required"}
               </li>
               {isFull ? (
                 <>

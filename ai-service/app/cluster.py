@@ -956,10 +956,14 @@ def cluster_reports(
     # Case C: NEW_INCIDENT (including Null-GPS Quick SOS fallback with locationUnknown=True)
     is_vague = not (facts.fire or facts.injuries or facts.trapped or facts.vehicleCount > 0)
     location_unknown = gps_missing and report_km is None
-    km_val = report_km if report_km is not None else 0
-    km_out = int(km_val) if isinstance(km_val, float) and km_val.is_integer() else km_val
-    center_lat = float(report.lat) if report.lat is not None else 0.0
-    center_lon = float(report.lon) if report.lon is not None else 0.0
+    km_val = report_km
+    km_out = (
+        int(km_val)
+        if isinstance(km_val, float) and km_val.is_integer()
+        else km_val
+    )
+    center_lat = float(report.lat) if report.lat is not None else None
+    center_lon = float(report.lon) if report.lon is not None else None
 
     confidence, conf_level = _confidence_from(
         1,
@@ -978,7 +982,11 @@ def cluster_reports(
         summary = "Quick Victim SOS received with unknown GPS/KM location (manual callback required)."
         reason = "Null-GPS SOS matched no open incident; created unlocated LOW-confidence incident so SOS is never dropped."
     else:
-        summary = str(extracted["summary"]) if extracted.get("summary") else f"Single report near KM {km_out}."
+        summary = (
+            str(extracted["summary"])
+            if extracted.get("summary")
+            else "Emergency report received; exact highway location unavailable."
+        )
         reason = (
             f"No matching open incident within {cfg.radiusKm:.1f} km and {cfg.windowMinutes} min "
             f"({f'{client.provider_name} extraction' if used_llm else 'rule-based clustering'})."

@@ -7,6 +7,7 @@ import {
   Animated,
   AppState,
   BackHandler,
+  Platform,
   Pressable,
   StyleSheet,
   TextInput,
@@ -37,8 +38,10 @@ import {
   ensureMicrophonePermission,
   getSpeechUnavailableMessage,
   speakPrompt,
+  startWebSpeechRecognition,
   stopSpeakingPrompt,
   transcribeRecordedAudio,
+  type WebSpeechSession,
 } from '../../services/speech/speechAdapter';
 import {
   createIdempotencyKey,
@@ -92,6 +95,7 @@ export const DetailedEyewitnessReportingScreen: React.FC<
 
   // Screen-local transient UI state
   const [manualInput, setManualInput] = useState('');
+  const [liveTranscript, setLiveTranscript] = useState('');
   const [voiceFeedback, setVoiceFeedback] = useState<string | null>(null);
   const [discardDialogVisible, setDiscardDialogVisible] = useState(false);
   const [rationaleMode, setRationaleMode] = useState<
@@ -100,6 +104,8 @@ export const DetailedEyewitnessReportingScreen: React.FC<
   const [isRepeatHighlighted, setIsRepeatHighlighted] = useState(false);
 
   const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const webSpeechSessionRef = useRef<WebSpeechSession | null>(null);
+  const activeSpeechSessionIdRef = useRef(0);
   const manualInputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const allowExitRef = useRef(false);
   const pendingBackActionRef = useRef<(() => void) | null>(null);
@@ -124,6 +130,9 @@ export const DetailedEyewitnessReportingScreen: React.FC<
         setLocationReading(reading);
       });
       return () => {
+        activeSpeechSessionIdRef.current += 1;
+        webSpeechSessionRef.current?.abort();
+        webSpeechSessionRef.current = null;
         void stopSpeakingPrompt();
         resetTransientCapture();
       };
@@ -133,6 +142,9 @@ export const DetailedEyewitnessReportingScreen: React.FC<
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
       if (nextState !== 'active') {
+        activeSpeechSessionIdRef.current += 1;
+        webSpeechSessionRef.current?.abort();
+        webSpeechSessionRef.current = null;
         void stopSpeakingPrompt();
         resetTransientCapture();
       }
@@ -265,7 +277,11 @@ export const DetailedEyewitnessReportingScreen: React.FC<
   };
 
   const advanceOrOpenReview = () => {
+    activeSpeechSessionIdRef.current += 1;
+    webSpeechSessionRef.current?.abort();
+    webSpeechSessionRef.current = null;
     setListening(false);
+    setLiveTranscript('');
     setVoiceFeedback(null);
     void stopSpeakingPrompt();
     if (currentIndex < EYEWITNESS_QUESTIONS.length - 1) {
@@ -286,13 +302,23 @@ export const DetailedEyewitnessReportingScreen: React.FC<
     if (trimmed.length > 0) {
       setAnswer(currentIndex, trimmed);
       setManualInput('');
+    } else if (isListening && liveTranscript.trim().length > 0 && !currentAnswer) {
+      const spoken = sanitizeShortText(liveTranscript);
+      if (spoken.length > 0) {
+        setAnswer(currentIndex, spoken);
+      }
     }
     advanceOrOpenReview();
   };
 
   const handlePrevious = () => {
     if (currentIndex > 0) {
+      activeSpeechSessionIdRef.current += 1;
+      webSpeechSessionRef.current?.abort();
+      webSpeechSessionRef.current = null;
       setListening(false);
+      setManualInput('');
+      setLiveTranscript('');
       setVoiceFeedback(null);
       void stopSpeakingPrompt();
       setQuestionIndex(currentIndex - 1);
@@ -311,6 +337,53 @@ export const DetailedEyewitnessReportingScreen: React.FC<
   };
 
   const handleToggleMic = async () => {
+    if (Platform.OS === 'web') {
+      if (!isListening) {
+        setVoiceFeedback(null);
+        setLiveTranscript('');
+        const targetIndex = currentIndex;
+        const sessionId = ++activeSpeechSessionIdRef.current;
+        const session = await startWebSpeechRecognition({
+          language,
+          onInterimResult: (text) => {
+            if (activeSpeechSessionIdRef.current !== sessionId) return;
+            setLiveTranscript(text);
+          },
+          onFinalResult: (transcript) => {
+            if (activeSpeechSessionIdRef.current !== sessionId) return;
+            const cleaned = sanitizeShortText(transcript);
+            if (cleaned) {
+              setAnswer(targetIndex, cleaned);
+            }
+            setVoiceFeedback(null);
+          },
+          onError: (message) => {
+            if (activeSpeechSessionIdRef.current !== sessionId) return;
+            setVoiceFeedback(message);
+          },
+          onEnd: () => {
+            if (activeSpeechSessionIdRef.current !== sessionId) return;
+            webSpeechSessionRef.current = null;
+            setListening(false);
+            setLiveTranscript('');
+          },
+        });
+        if (session && activeSpeechSessionIdRef.current === sessionId) {
+          webSpeechSessionRef.current = session;
+          setListening(true);
+        } else {
+          session?.abort();
+          if (activeSpeechSessionIdRef.current === sessionId) {
+            setListening(false);
+          }
+        }
+        return;
+      }
+
+      webSpeechSessionRef.current?.stop();
+      return;
+    }
+
     if (!isListening) {
       setVoiceFeedback(null);
       const perm = await ensureMicrophonePermission(language);
@@ -453,9 +526,10 @@ export const DetailedEyewitnessReportingScreen: React.FC<
     .sort((a, b) => a - b);
 
   const transcriptDisplay = isListening
-    ? language === 'hi'
-      ? 'रिकॉर्डिंग जारी है... रोकने के लिए फिर टैप करें।'
-      : 'Recording audio... tap Stop when finished.'
+    ? liveTranscript ||
+      (language === 'hi'
+        ? 'सुन रहे हैं... रोकने के लिए फिर टैप करें।'
+        : 'Listening... tap Stop when finished.')
     : (voiceFeedback ?? currentAnswer ?? t.eyewitness.transcriptIdle);
 
   return (
@@ -558,7 +632,11 @@ export const DetailedEyewitnessReportingScreen: React.FC<
               <ActionButton
                 testID="eyewitness-mic-btn"
                 label={
-                  isListening ? t.sos.stop : t.eyewitness.tapSpeak
+                  isListening
+                    ? language === 'hi'
+                      ? 'बोलना पूरा हुआ'
+                      : 'Done Listening'
+                    : t.eyewitness.tapSpeak
                 }
                 iconName={isListening ? 'stop' : 'mic'}
                 onPress={() => {

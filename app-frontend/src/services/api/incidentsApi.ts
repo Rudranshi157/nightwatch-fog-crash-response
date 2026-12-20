@@ -305,6 +305,7 @@ export interface FetchIncidentsOptions {
   latitude?: number;
   longitude?: number;
   status?: string;
+  locationConsent?: boolean;
 }
 
 /**
@@ -325,6 +326,9 @@ export async function fetchNearbyIncidents(
   }
   if (coordsOrOptions?.status) {
     params.push(`status=${encodeURIComponent(coordsOrOptions.status)}`);
+  }
+  if (coordsOrOptions?.locationConsent === true) {
+    params.push('locationConsent=true');
   }
   const query = params.length > 0 ? `?${params.join('&')}` : '';
 

@@ -45,6 +45,7 @@ export const hasSosDraftProgress = (draft: SosDraftState): boolean =>
 
 export interface ReportingStoreState {
   language: LanguageCode;
+  nearbyLocationConsent: boolean;
   eyewitnessDraft: EyewitnessDraftState;
   sosDraft: SosDraftState;
   lastSubmission: SubmissionSnapshot | null;
@@ -53,6 +54,7 @@ export interface ReportingStoreState {
   setHasHydrated: (hydrated: boolean) => void;
   setLanguage: (lang: LanguageCode) => void;
   toggleLanguage: () => void;
+  setNearbyLocationConsent: (consent: boolean) => void;
 
   // Eyewitness draft actions
   setEyewitnessQuestionIndex: (index: number) => void;
@@ -82,6 +84,7 @@ export const useReportingStore = create<ReportingStoreState>()(
   persist(
     (set) => ({
       language: 'en',
+      nearbyLocationConsent: false,
       eyewitnessDraft: createEmptyEyewitnessDraft(),
       sosDraft: createEmptySosDraft(),
       lastSubmission: null,
@@ -95,6 +98,9 @@ export const useReportingStore = create<ReportingStoreState>()(
         set((state) => ({
           language: state.language === 'en' ? 'hi' : 'en',
         })),
+
+      setNearbyLocationConsent: (nearbyLocationConsent) =>
+        set({ nearbyLocationConsent }),
 
       setEyewitnessQuestionIndex: (index) =>
         set((state) => ({
@@ -192,6 +198,7 @@ export const useReportingStore = create<ReportingStoreState>()(
       storage: createJSONStorage(() => AsyncStorage),
       partialize: (state) => ({
         language: state.language,
+        nearbyLocationConsent: state.nearbyLocationConsent,
         eyewitnessDraft: state.eyewitnessDraft,
         sosDraft: state.sosDraft,
         lastSubmission: state.lastSubmission,

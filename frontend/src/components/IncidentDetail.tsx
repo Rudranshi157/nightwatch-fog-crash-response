@@ -17,6 +17,7 @@ import { ApproveDialog } from "./ApproveDialog";
 import { AuditTimeline } from "./AuditTimeline";
 import { CONFIDENCE_BADGE, SEVERITY_BADGE } from "./IncidentQueue";
 import { RejectDialog } from "./RejectDialog";
+import { formatKmLabel, hasValidKm, hasValidWarningZone } from "../utils/location";
 
 interface IncidentDetailProps {
   incident?: Incident;
@@ -80,6 +81,7 @@ export function IncidentDetail({
       queryClient.invalidateQueries({ queryKey: ["responders"] }),
       queryClient.invalidateQueries({ queryKey: ["audit", id] }),
       queryClient.invalidateQueries({ queryKey: ["flagged"] }),
+      queryClient.invalidateQueries({ queryKey: ["notifications"] }),
     ]);
   };
 
@@ -475,7 +477,7 @@ export function IncidentDetail({
             Merged Reports ({incident.reports?.length ?? incident.reportCount})
           </h3>
           <span className="font-mono text-xs text-slate-400">
-            KM {incident.location.kmMarker} {incident.location.direction ?? ""}
+            {formatKmLabel(incident.location?.kmMarker)} {incident.location?.direction ?? ""}
           </span>
         </div>
 
@@ -533,9 +535,11 @@ export function IncidentDetail({
               Upstream Warning Zone
             </div>
             <div className="mt-0.5 font-mono text-sm font-semibold text-slate-100">
-              {incident.upstreamWarningZone
+              {hasValidWarningZone(incident.upstreamWarningZone)
                 ? `KM ${incident.upstreamWarningZone.startKm} to KM ${incident.upstreamWarningZone.endKm}`
-                : "Pending"}
+                : incident.upstreamWarningZone || !hasValidKm(incident.location?.kmMarker)
+                  ? "Location verification required"
+                  : "Pending"}
             </div>
             <div className="mt-0.5 text-xs text-slate-400">
               Toll plaza: {incident.upstreamWarningZone?.tollPlaza || "None in zone"}
@@ -610,7 +614,9 @@ export function IncidentDetail({
               </span>
               <span className="text-amber-100">
                 {incident.alertTexts.softWarning ||
-                  `Fog accident reported ahead near KM ${incident.location.kmMarker}.`}
+                  (hasValidKm(incident.location?.kmMarker)
+                    ? `Fog accident reported ahead near KM ${incident.location.kmMarker}.`
+                    : "Fog accident reported ahead. Location verification required.")}
               </span>
             </div>
           </div>

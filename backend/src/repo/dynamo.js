@@ -427,6 +427,56 @@ module.exports = {
   async getDeviceLocation(ownerUserId) {
     return (await ddb.send(new GetCommand({ TableName: T.deviceLocations, Key: { ownerUserId }, ConsistentRead: true }))).Item || null;
   },
+  async listAllDevices() {
+    if (!T.devices) return [];
+    return scanAll({ TableName: T.devices });
+  },
+  async listDeviceLocations() {
+    if (!T.deviceLocations) return [];
+    return scanAll({ TableName: T.deviceLocations });
+  },
+
+  // ---- notifications (stored in dedicated table if configured, or sessions/audit fallback) ----
+  async findNotificationByDedupKey(dedupKey) {
+    const items = await this.listNotifications();
+    return items.find((n) => n.dedupKey === dedupKey) || null;
+  },
+  async putNotification(rec) {
+    const TableName = T.sessions || T.counters;
+    if (!TableName) return rec;
+    const pkName = T.sessions ? "sessionKey" : "name";
+    await ddb.send(new PutCommand({
+      TableName,
+      Item: { ...rec, [pkName]: `NTF#${rec.notificationId}` },
+    }));
+    return rec;
+  },
+  async getNotification(notificationId) {
+    const TableName = T.sessions || T.counters;
+    if (!TableName) return null;
+    const pkName = T.sessions ? "sessionKey" : "name";
+    return (await ddb.send(new GetCommand({ TableName, Key: { [pkName]: `NTF#${notificationId}` }, ConsistentRead: true }))).Item || null;
+  },
+  async listNotifications(filters = {}) {
+    const TableName = T.sessions || T.counters;
+    if (!TableName) return [];
+    const pkName = T.sessions ? "sessionKey" : "name";
+    const items = await scanAll({
+      TableName,
+      FilterExpression: "begins_with(#pk, :pref)",
+      ExpressionAttributeNames: { "#pk": pkName },
+      ExpressionAttributeValues: { ":pref": "NTF#" },
+    });
+    return items
+      .filter((n) => {
+        if (filters.incidentId && n.incidentId !== filters.incidentId) return false;
+        if (filters.recipientType && n.recipientType !== filters.recipientType) return false;
+        if (filters.status && n.status !== filters.status) return false;
+        if (filters.recipientId && n.recipientId !== filters.recipientId) return false;
+        return true;
+      })
+      .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+  },
 
   // ---- shared atomic rate limiter (PK: rateKey, TTL: ttl) ----
   async consumeRateLimit(rateKey, windowMs, maxRequests, nowMs = Date.now()) {

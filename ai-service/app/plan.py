@@ -138,35 +138,47 @@ def _trim_alert(text: str, max_len: int = 320) -> str:
     return text[: max_len - 3].rstrip() + "..."
 
 
+
+
 def build_plan(req: PlanRequest) -> PlanResponse:
     """Deterministic physics-based response planner (100% rule-based, zero LLM)."""
     started = time.perf_counter()
     inc = req.incident
     vis = float(req.fogVisibilityMeters)
-    raw_dir = req.direction or inc.location.direction or "UP"
+
+    location = inc.location
+    location_unknown = bool(inc.locationUnknown) or location is None
+    raw_dir = req.direction or (location.direction if location else None) or "UP"
     canon_dir = normalize_direction(raw_dir)
-    km = float(inc.location.kmMarker)
+
+    km = float(location.kmMarker) if location and location.kmMarker is not None else None
 
     safe_speed = compute_safe_speed_kmph(vis)
     zone_len = compute_zone_length_km(vis)
-    if canon_dir == "DOWN":
-        start_km = inc.location.kmMarker
-        end_km = inc.location.kmMarker + zone_len
-    else:
-        start_km = inc.location.kmMarker - zone_len
-        end_km = inc.location.kmMarker
 
-    toll_plaza = _select_upstream_toll(
-        req.responders,
-        start_km=float(start_km),
-        end_km=float(end_km),
-        incident_km=km,
-        canon_dir=canon_dir,
-    )
+    start_km = None
+    end_km = None
+    toll_plaza = None
+
+    if km is not None:
+        if canon_dir == "DOWN":
+            start_km = km
+            end_km = km + zone_len
+        else:
+            start_km = km - zone_len
+            end_km = km
+
+        toll_plaza = _select_upstream_toll(
+            req.responders,
+            start_km=float(start_km),
+            end_km=float(end_km),
+            incident_km=km,
+            canon_dir=canon_dir,
+        )
+
     severity = compute_severity(req)
-    location_unknown = bool(inc.locationUnknown)
 
-    if location_unknown:
+    if location_unknown or km is None:
         amb_unit = None
         pol_unit = None
     else:
@@ -176,8 +188,9 @@ def build_plan(req: PlanRequest) -> PlanResponse:
     facts = inc.extractedFacts
     vis_label = int(vis) if vis.is_integer() else round(vis, 1)
     fire_clause = " and fire hazard" if facts.fire else ""
+
     approach_advice = (
-        f"Approach from the upstream side using the shoulder lane and stop 200 m before the incident"
+        "Approach from the upstream side using the shoulder lane and stop 200 m before the incident"
         f" due to {vis_label} m fog{fire_clause}."
     )
 
@@ -187,15 +200,16 @@ def build_plan(req: PlanRequest) -> PlanResponse:
             etaMinutes=_eta_minutes(amb_unit.kmMarker, km),
             approachAdvice=approach_advice,
         )
-        if amb_unit is not None
+        if amb_unit is not None and km is not None
         else None
     )
+
     police = (
         ProposedUnit(
             unitId=pol_unit.unitId,
             etaMinutes=_eta_minutes(pol_unit.kmMarker, km),
         )
-        if pol_unit is not None
+        if pol_unit is not None and km is not None
         else None
     )
 
@@ -207,40 +221,77 @@ def build_plan(req: PlanRequest) -> PlanResponse:
         casualty_note = "no injuries mentioned"
 
     diversion_km = end_km if canon_dir == "DOWN" else start_km
-    coords = f"{inc.location.lat}, {inc.location.lon}"
-    toll_alert = _trim_alert(
-        f"Dense fog pileup ahead at KM {inc.location.kmMarker}. "
-        f"Reduce speed to {safe_speed} km/h. Divert lane. Zone KM {start_km}-{end_km}."
-    )
-    amb_alert = _trim_alert(
-        f"{inc.incidentId}: KM {inc.location.kmMarker} ({coords}), {casualty_note}. "
-        f"Approach via upstream shoulder lane, stop 200 m before."
-    )
-    pol_alert = _trim_alert(
-        f"{inc.incidentId}: KM {inc.location.kmMarker} ({coords}), {facts.vehicleCount} vehicle(s), "
-        f"severity {severity}. Set up diversion at KM {diversion_km}."
-    )
-    soft_warning = _trim_alert(
-        f"Fog incident reported ahead near KM {inc.location.kmMarker}. "
-        f"Slow down to {safe_speed} km/h and drive with hazard lights."
-    )
+
+    if km is not None:
+        coords = (
+            f"{location.lat}, {location.lon}"
+            if location and location.lat is not None and location.lon is not None
+            else "GPS unavailable"
+        )
+        toll_alert = _trim_alert(
+            f"Dense fog pileup ahead at KM {km}. Reduce speed to {safe_speed} km/h. "
+            f"Divert lane. Zone KM {start_km}-{end_km}."
+        )
+        amb_alert = _trim_alert(
+            f"{inc.incidentId}: KM {km} ({coords}), {casualty_note}. "
+            "Approach via upstream shoulder lane, stop 200 m before."
+        )
+        pol_alert = _trim_alert(
+            f"{inc.incidentId}: KM {km} ({coords}), {facts.vehicleCount} vehicle(s), "
+            f"severity {severity}. Set up diversion at KM {diversion_km}."
+        )
+        soft_warning = _trim_alert(
+            f"Fog incident reported ahead near KM {km}. "
+            f"Slow down to {safe_speed} km/h and drive with hazard lights."
+        )
+    else:
+        toll_alert = _trim_alert(
+            f"Highway emergency reported. Visibility {vis_label} m. "
+            f"Reduce speed to {safe_speed} km/h. Location verification required."
+        )
+        amb_alert = _trim_alert(
+            f"{inc.incidentId}: {casualty_note}. Location unavailable; "
+            "contact reporter to confirm location before dispatch."
+        )
+        pol_alert = _trim_alert(
+            f"{inc.incidentId}: {facts.vehicleCount} vehicle(s), severity {severity}. "
+            "Location unavailable; verify location and coordinate response."
+        )
+        soft_warning = _trim_alert(
+            f"Highway emergency reported ahead. Slow down to {safe_speed} km/h "
+            "and drive with caution."
+        )
 
     reason_parts = [
-        f"Visibility {vis_label} m gives {safe_speed} km/h safe speed and a {zone_len} km upstream zone ({raw_dir})."
+        f"Visibility {vis_label} m gives {safe_speed} km/h safe speed."
     ]
-    if location_unknown:
-        reason_parts.append("Manual location callback required (locationUnknown=true); KM-based unit dispatch omitted.")
+
+    if location_unknown or km is None:
+        reason_parts.append(
+            "Manual location callback required; KM-based unit dispatch omitted."
+        )
     else:
+        reason_parts.append(
+            f"Upstream warning zone is {zone_len} km ({raw_dir})."
+        )
         if ambulance is not None:
-            reason_parts.append(f"Nearest available ambulance {ambulance.unitId} (ETA {ambulance.etaMinutes} min).")
+            reason_parts.append(
+                f"Nearest available ambulance {ambulance.unitId} "
+                f"(ETA {ambulance.etaMinutes} min)."
+            )
         else:
             reason_parts.append("No available ambulance on matching carriageway.")
+
         if police is not None:
-            reason_parts.append(f"Nearest available police {police.unitId} (ETA {police.etaMinutes} min).")
+            reason_parts.append(
+                f"Nearest available police {police.unitId} "
+                f"(ETA {police.etaMinutes} min)."
+            )
         else:
             reason_parts.append("No available police unit on matching carriageway.")
 
     latency_ms = max(1, int((time.perf_counter() - started) * 1000))
+
     return PlanResponse(
         safeSpeedKmph=safe_speed,
         upstreamWarningZone=UpstreamWarningZone(

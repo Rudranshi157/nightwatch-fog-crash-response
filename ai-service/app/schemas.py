@@ -37,9 +37,9 @@ Number = Union[int, float]
 
 
 class Location(BaseModel):
-    lat: float
-    lon: float
-    kmMarker: Number
+    lat: Optional[float] = None
+    lon: Optional[float] = None
+    kmMarker: Optional[Number] = None
     direction: Optional[str] = None
 
 
@@ -165,7 +165,7 @@ class ExtractResponse(BaseModel):
 
 class PlanIncident(BaseModel):
     incidentId: str
-    location: Location
+    location: Optional[Location] = None
     reportCount: int
     extractedFacts: ExtractedFacts
     severity: Optional[Severity] = None
@@ -194,8 +194,8 @@ class PlanRequest(BaseModel):
 
 
 class UpstreamWarningZone(BaseModel):
-    startKm: Number
-    endKm: Number
+    startKm: Optional[float] = None
+    endKm: Optional[float] = None
     tollPlaza: Optional[str] = None
 
 

@@ -108,3 +108,81 @@ def test_simulator_generates_300_valid_reports() -> None:
     for item in reports:
         parsed = ReportInput.model_validate(item)
         assert parsed.text
+
+
+def test_plan_handles_completely_missing_location() -> None:
+    req = PlanRequest.model_validate(
+        {
+            "incident": {
+                "incidentId": "INC-UNKNOWN-001",
+                "location": None,
+                "locationUnknown": True,
+                "reportCount": 1,
+                "hasVictimSOS": True,
+                "extractedFacts": {
+                    "vehicleCount": 1,
+                    "fire": False,
+                    "injuries": True,
+                    "trapped": False,
+                },
+            },
+            "fogVisibilityMeters": 20,
+            "direction": "UP",
+            "responders": [],
+        }
+    )
+
+    plan = build_plan(req)
+
+    assert plan.safeSpeedKmph > 0
+    assert plan.upstreamWarningZone.startKm is None
+    assert plan.upstreamWarningZone.endKm is None
+    assert plan.ambulance is None
+    assert plan.police is None
+    assert "Manual location callback required" in plan.reasoning
+    assert "Location unavailable" in plan.alertTexts.ambulance
+
+
+def test_plan_gps_only_without_km_marker_omits_warning_zone_and_units() -> None:
+    req = PlanRequest.model_validate(
+        {
+            "incident": {
+                "incidentId": "INC-GPS-ONLY-001",
+                "location": {
+                    "lat": 28.636,
+                    "lon": 77.2,
+                    "kmMarker": None,
+                    "direction": "UP",
+                },
+                "locationUnknown": False,
+                "reportCount": 2,
+                "hasVictimSOS": False,
+                "extractedFacts": {
+                    "vehicleCount": 2,
+                    "fire": False,
+                    "injuries": True,
+                    "trapped": False,
+                },
+            },
+            "fogVisibilityMeters": 25,
+            "direction": "UP",
+            "responders": [
+                {"unitId": "TOL-KM38-01", "type": "TOLL", "name": "Jewar Toll", "kmMarker": 38, "direction": "UP", "status": "AVAILABLE"},
+                {"unitId": "AMB-KM40-01", "type": "AMBULANCE", "kmMarker": 40, "direction": "UP", "status": "AVAILABLE"},
+                {"unitId": "POL-KM41-01", "type": "POLICE", "kmMarker": 41, "direction": "UP", "status": "AVAILABLE"},
+            ],
+        }
+    )
+
+    plan = build_plan(req)
+
+    assert plan.safeSpeedKmph > 0
+    assert plan.upstreamWarningZone.startKm is None
+    assert plan.upstreamWarningZone.endKm is None
+    assert plan.upstreamWarningZone.tollPlaza is None
+    assert plan.ambulance is None
+    assert plan.police is None
+    assert "KM 0" not in plan.alertTexts.toll
+    assert "KM -" not in plan.alertTexts.toll
+
+

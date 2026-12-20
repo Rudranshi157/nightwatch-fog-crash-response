@@ -23,7 +23,9 @@ const {
 } = require("./serializers/incidentSerializer");
 const authRoutes = require("./routes/auth");
 const deviceRoutes = require("./routes/devices");
+const notificationRoutes = require("./routes/notifications");
 const speechRoutes = require("./routes/speech");
+const notificationService = require("./services/notifications");
 
 const app = express();
 
@@ -46,6 +48,7 @@ const wrap = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 
 app.use("/auth", authRoutes);
 app.use("/devices", deviceRoutes);
+app.use("/notifications", notificationRoutes);
 
 // ---------- schemas ----------
 const ExtractedFactsInputSchema = z.object({
@@ -354,6 +357,12 @@ app.post("/incidents/:id/approve", requireOperator, wrap(async (req, res) => {
 
   await repo.recordDispatch(inc.incidentId, { alertResults, dispatchedUnits });
 
+  const dispatchedNotifications = await notificationService.dispatchIncidentNotifications(inc, {
+    mode,
+    editedTexts: t,
+    alertResults,
+  });
+
   const conflictNote = unitConflicts.length ? ` unitConflicts=${unitConflicts.join(",")}` : "";
   const last = await appendAudit(inc.incidentId, {
     actorType: "SYSTEM", actorId: "sns-publisher",
@@ -368,6 +377,7 @@ app.post("/incidents/:id/approve", requireOperator, wrap(async (req, res) => {
     dispatchedUnits,
     ...(unitConflicts.length ? { unitConflicts } : {}),
     alertResults,
+    notificationCount: dispatchedNotifications.length,
     ...(failed.length ? { error: "some alerts failed; use POST /incidents/:id/resend-alerts" } : {}),
   });
 }));

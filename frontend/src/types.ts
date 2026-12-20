@@ -39,9 +39,9 @@ export type AuditAction =
   | "STATUS_CHANGED";
 
 export interface Location {
-  lat: number;
-  lon: number;
-  kmMarker: number;
+  lat: number | null;
+  lon: number | null;
+  kmMarker: number | null;
   direction?: Direction | string | null;
 }
 
@@ -53,8 +53,8 @@ export interface ExtractedFacts {
 }
 
 export interface UpstreamWarningZone {
-  startKm: number;
-  endKm: number;
+  startKm: number | null;
+  endKm: number | null;
   tollPlaza?: string | null;
 }
 
@@ -268,4 +268,49 @@ export interface UpdateStatusInput {
 export interface UpdateFogInput {
   segmentId: string;
   visibilityMeters: number;
+}
+
+export type NotificationRecipientType = "AMBULANCE" | "POLICE" | "CITIZEN" | "TOLL";
+export type NotificationStatus = "DELIVERED" | "FAILED" | "PENDING";
+
+export interface SimulatedNotification {
+  notificationId: string;
+  incidentId: string;
+  recipientId: string;
+  recipientLabel: string;
+  recipientType: NotificationRecipientType;
+  notificationType: string;
+  title: string;
+  message: string;
+  channel: string;
+  status: NotificationStatus;
+  simulated: boolean;
+  createdAt: string;
+  deliveredAt: string | null;
+  failureReason: string | null;
+  metadata?: Record<string, unknown>;
+}
+
+export interface NotificationSummary {
+  total: number;
+  delivered: number;
+  failed: number;
+  byRecipientType: Record<NotificationRecipientType, number>;
+}
+
+export interface NotificationListResponse {
+  notifications: SimulatedNotification[];
+  summary: NotificationSummary;
+}
+
+export interface SimulatedRecipient {
+  recipientId: string;
+  recipientLabel: string;
+  recipientType: NotificationRecipientType;
+  kmMarker?: number | null;
+  direction?: string | null;
+  status?: string;
+  consent?: boolean;
+  pushAlertsEnabled?: boolean;
+  simulated?: boolean;
 }

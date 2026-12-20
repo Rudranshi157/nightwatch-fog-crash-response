@@ -7,15 +7,24 @@ import { FogControlPanel } from "./components/FogControlPanel";
 import { HighwayMap } from "./components/HighwayMap";
 import { IncidentDetail } from "./components/IncidentDetail";
 import { IncidentQueue, type QueueTab } from "./components/IncidentQueue";
+import { NotificationCenter } from "./components/NotificationCenter";
+import { RecipientInboxesModal } from "./components/RecipientInboxesModal";
 import { ResponderTable } from "./components/ResponderTable";
 import {
   useFlagged,
   useFog,
   useIncident,
   useIncidents,
+  useNotificationRecipients,
+  useNotifications,
   useResponders,
 } from "./hooks/useNightWatch";
-import type { IncidentSummary, Severity } from "./types";
+import type {
+  IncidentSummary,
+  NotificationRecipientType,
+  Severity,
+  SimulatedNotification,
+} from "./types";
 
 const DEFAULT_OPERATOR_ID = import.meta.env.VITE_OPERATOR_ID || "op1";
 
@@ -41,6 +50,11 @@ export function App() {
   const [activeTab, setActiveTab] = useState<QueueTab>("PENDING");
   const [rightTab, setRightTab] = useState<"MAP" | "COMPARE">("MAP");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [inboxModalOpen, setInboxModalOpen] = useState(false);
+  const [inboxInitialType, setInboxInitialType] =
+    useState<NotificationRecipientType>("AMBULANCE");
+  const [inboxInitialNotification, setInboxInitialNotification] =
+    useState<SimulatedNotification | null>(null);
 
   const isDemo =
     typeof window !== "undefined" &&
@@ -68,10 +82,20 @@ export function App() {
   const respondersQuery = useResponders();
   const fogQuery = useFog();
   const flaggedQuery = useFlagged();
+  const notificationsQuery = useNotifications();
+  const recipientsQuery = useNotificationRecipients();
 
   const responders = respondersQuery.data ?? [];
   const fog = fogQuery.data ?? [];
   const flagged = flaggedQuery.data ?? [];
+  const notifications = notificationsQuery.data?.notifications ?? [];
+  const notificationSummary = notificationsQuery.data?.summary ?? {
+    total: 0,
+    delivered: 0,
+    failed: 0,
+    byRecipientType: { AMBULANCE: 0, POLICE: 0, CITIZEN: 0, TOLL: 0 },
+  };
+  const notificationRecipients = recipientsQuery.data?.recipients ?? [];
   const availableResponders = responders.filter((r) => r.status === "AVAILABLE").length;
 
   const pollError =
@@ -296,11 +320,35 @@ export function App() {
                 isStale={respondersStale}
               />
 
+              <NotificationCenter
+                notifications={notifications}
+                summary={notificationSummary}
+                onOpenInbox={(type) => {
+                  setInboxInitialNotification(null);
+                  setInboxInitialType(type);
+                  setInboxModalOpen(true);
+                }}
+                onSelectNotification={(n) => {
+                  setInboxInitialNotification(n);
+                  setInboxInitialType(n.recipientType);
+                  setInboxModalOpen(true);
+                }}
+              />
+
               <FlaggedReportersPanel flagged={flagged} isStale={flaggedStale} />
             </>
           )}
         </section>
       </main>
+
+      <RecipientInboxesModal
+        open={inboxModalOpen}
+        initialType={inboxInitialType}
+        initialNotification={inboxInitialNotification}
+        notifications={notifications}
+        recipients={notificationRecipients}
+        onClose={() => setInboxModalOpen(false)}
+      />
     </div>
   );
 }

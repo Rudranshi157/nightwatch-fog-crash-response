@@ -8,12 +8,16 @@ import type {
   Incident,
   IncidentStatus,
   IncidentSummary,
+  NotificationListResponse,
+  NotificationRecipientType,
+  NotificationStatus,
   PostReportInput,
   PostReportResponse,
   RejectIncidentInput,
   RejectIncidentResponse,
   ResendAlertsResponse,
   Responder,
+  SimulatedRecipient,
   UpdateFogInput,
   UpdateStatusInput,
   VerifyResult,
@@ -172,4 +176,30 @@ export async function updateFog(body: UpdateFogInput): Promise<FogReading> {
 export async function getFlagged(): Promise<FlaggedReporter[]> {
   if (USE_MOCK) return mockStore.getFlagged();
   return request<FlaggedReporter[]>("/flagged");
+}
+
+export async function getNotifications(filters?: {
+  incidentId?: string;
+  recipientType?: NotificationRecipientType;
+  status?: NotificationStatus;
+}): Promise<NotificationListResponse> {
+  if (USE_MOCK) return mockStore.getNotifications(filters);
+  const params = new URLSearchParams();
+  if (filters?.incidentId) params.set("incidentId", filters.incidentId);
+  if (filters?.recipientType) params.set("recipientType", filters.recipientType);
+  if (filters?.status) params.set("status", filters.status);
+  const qs = params.toString();
+  return request<NotificationListResponse>(`/notifications${qs ? `?${qs}` : ""}`);
+}
+
+export async function getNotificationRecipients(): Promise<{ recipients: SimulatedRecipient[] }> {
+  if (USE_MOCK) return mockStore.getNotificationRecipients();
+  return request<{ recipients: SimulatedRecipient[] }>("/notifications/recipients");
+}
+
+export async function getRecipientInbox(recipientId: string): Promise<NotificationListResponse & { recipientId: string }> {
+  if (USE_MOCK) return mockStore.getRecipientInbox(recipientId);
+  return request<NotificationListResponse & { recipientId: string }>(
+    `/notifications/inbox/${encodeURIComponent(recipientId)}`
+  );
 }

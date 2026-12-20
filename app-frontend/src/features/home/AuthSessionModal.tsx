@@ -105,6 +105,12 @@ export const AuthSessionModal: React.FC<AuthSessionModalProps> = ({
       setOtpInput('');
       setOtpRequested(false);
       onClose();
+    } catch {
+      setStatusNote(
+        isHi
+          ? 'सत्र सहेजा नहीं जा सका। कृपया ब्राउज़र संग्रहण की अनुमति जांचें।'
+          : 'Could not save your session locally. Please check browser storage settings and try again.',
+      );
     } finally {
       setBusy(false);
     }
@@ -117,6 +123,12 @@ export const AuthSessionModal: React.FC<AuthSessionModalProps> = ({
       await signOutAndClearUserState();
       onSessionChanged(null);
       onClose();
+    } catch {
+      setStatusNote(
+        isHi
+          ? 'साइन आउट के दौरान त्रुटि हुई। कृपया पुनः प्रयास करें।'
+          : 'Could not complete sign out cleanly. Please try again.',
+      );
     } finally {
       setBusy(false);
     }

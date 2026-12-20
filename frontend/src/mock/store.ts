@@ -9,6 +9,9 @@ import type {
   Incident,
   IncidentStatus,
   IncidentSummary,
+  NotificationListResponse,
+  NotificationRecipientType,
+  NotificationStatus,
   PostReportInput,
   PostReportResponse,
   RejectIncidentInput,
@@ -16,6 +19,8 @@ import type {
   Report,
   ResendAlertsResponse,
   Responder,
+  SimulatedNotification,
+  SimulatedRecipient,
   UpdateFogInput,
   UpdateStatusInput,
   VerifyResult,
@@ -162,6 +167,7 @@ export class MockStore {
       (i) =>
         i.status === "PENDING_APPROVAL" &&
         (i.location.direction || "UP") === dir &&
+        i.location.kmMarker !== null &&
         Math.abs(i.location.kmMarker - km) <= 1.5
     );
 
@@ -591,10 +597,12 @@ export class MockStore {
     seg.updatedAt = now;
 
     for (const inc of this.incidents) {
+      const incKm = inc.location.kmMarker;
       if (
         inc.status === "PENDING_APPROVAL" &&
-        inc.location.kmMarker >= seg.kmStart &&
-        inc.location.kmMarker <= seg.kmEnd
+        incKm !== null &&
+        incKm >= seg.kmStart &&
+        incKm <= seg.kmEnd
       ) {
         const speed = safeSpeedFromVis(body.visibilityMeters);
         const len = zoneLengthKm(body.visibilityMeters);
@@ -602,8 +610,8 @@ export class MockStore {
         inc.fogVisibilityMeters = body.visibilityMeters;
         inc.safeSpeedKmph = speed;
         inc.upstreamWarningZone = {
-          startKm: dir === "DOWN" ? inc.location.kmMarker : inc.location.kmMarker - len,
-          endKm: dir === "DOWN" ? inc.location.kmMarker + len : inc.location.kmMarker,
+          startKm: dir === "DOWN" ? incKm : incKm - len,
+          endKm: dir === "DOWN" ? incKm + len : incKm,
           tollPlaza: inc.upstreamWarningZone?.tollPlaza ?? null,
         };
         inc.planReasoning = `Visibility ${body.visibilityMeters} m gives ${speed} km/h safe speed and a ${len} km upstream zone (mock).`;
@@ -615,8 +623,67 @@ export class MockStore {
     return clone(seg);
   }
 
+  private notifications: SimulatedNotification[] = [];
+
   async getFlagged(): Promise<FlaggedReporter[]> {
     return clone(this.flagged);
+  }
+
+  async getNotifications(filters?: {
+    incidentId?: string;
+    recipientType?: NotificationRecipientType;
+    status?: NotificationStatus;
+  }): Promise<NotificationListResponse> {
+    const list = this.notifications.filter((n) => {
+      if (filters?.incidentId && n.incidentId !== filters.incidentId) return false;
+      if (filters?.recipientType && n.recipientType !== filters.recipientType) return false;
+      if (filters?.status && n.status !== filters.status) return false;
+      return true;
+    });
+    const byRecipientType = { AMBULANCE: 0, POLICE: 0, CITIZEN: 0, TOLL: 0 };
+    let delivered = 0;
+    let failed = 0;
+    for (const n of list) {
+      if (n.status === "DELIVERED") delivered += 1;
+      else if (n.status === "FAILED") failed += 1;
+      byRecipientType[n.recipientType] += 1;
+    }
+    return {
+      notifications: clone(list),
+      summary: { total: list.length, delivered, failed, byRecipientType },
+    };
+  }
+
+  async getNotificationRecipients(): Promise<{ recipients: SimulatedRecipient[] }> {
+    const recipients: SimulatedRecipient[] = this.responders.map((r) => ({
+      recipientId: r.unitId,
+      recipientLabel: r.name,
+      recipientType: r.type,
+      kmMarker: r.kmMarker,
+      direction: r.direction,
+      status: r.status,
+      simulated: true,
+    }));
+    return { recipients };
+  }
+
+  async getRecipientInbox(
+    recipientId: string
+  ): Promise<NotificationListResponse & { recipientId: string }> {
+    const list = this.notifications.filter((n) => n.recipientId === recipientId);
+    const byRecipientType = { AMBULANCE: 0, POLICE: 0, CITIZEN: 0, TOLL: 0 };
+    let delivered = 0;
+    let failed = 0;
+    for (const n of list) {
+      if (n.status === "DELIVERED") delivered += 1;
+      else if (n.status === "FAILED") failed += 1;
+      byRecipientType[n.recipientType] += 1;
+    }
+    return {
+      recipientId,
+      notifications: clone(list),
+      summary: { total: list.length, delivered, failed, byRecipientType },
+    };
   }
 }
 

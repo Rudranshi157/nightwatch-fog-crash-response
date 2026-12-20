@@ -15,4 +15,73 @@ const fog = [
   { segmentId: "SEG-50-80", kmStart: 50, kmEnd: 80, visibilityMeters: 120 },
 ];
 
-module.exports = { kmToLat, responders, fog };
+// Clearly labelled simulated citizen devices for local demonstration & radius/consent testing.
+// Consent is never silently granted at runtime; these demo records explicitly declare their consent flag.
+const simulatedCitizens = [
+  {
+    deviceId: "DEV-SIM-KM41",
+    ownerUserId: "SIM-USR-KM41",
+    label: "Simulated Citizen (KM 41 • ~1 km)",
+    platform: "android",
+    appVersion: "1.0.0-sim",
+    pushAlertsEnabled: true,
+    smsAlertsEnabled: false,
+    simulated: true,
+    location: {
+      latitude: kmToLat(41),
+      longitude: 77.2,
+      accuracyMeters: 15,
+      consent: true,
+    },
+  },
+  {
+    deviceId: "DEV-SIM-KM44",
+    ownerUserId: "SIM-USR-KM44",
+    label: "Simulated Citizen (KM 44 • ~2 km)",
+    platform: "android",
+    appVersion: "1.0.0-sim",
+    pushAlertsEnabled: true,
+    smsAlertsEnabled: false,
+    simulated: true,
+    location: {
+      latitude: kmToLat(44),
+      longitude: 77.2,
+      accuracyMeters: 18,
+      consent: true,
+    },
+  },
+  {
+    deviceId: "DEV-SIM-KM60",
+    ownerUserId: "SIM-USR-KM60",
+    label: "Simulated Citizen (KM 60 • Outside 10 km)",
+    platform: "android",
+    appVersion: "1.0.0-sim",
+    pushAlertsEnabled: true,
+    smsAlertsEnabled: false,
+    simulated: true,
+    location: {
+      latitude: kmToLat(60),
+      longitude: 77.2,
+      accuracyMeters: 20,
+      consent: true,
+    },
+  },
+  {
+    deviceId: "DEV-SIM-NOCONSENT",
+    ownerUserId: "SIM-USR-NOCONSENT",
+    label: "Simulated Citizen (KM 42 • Consent Off)",
+    platform: "android",
+    appVersion: "1.0.0-sim",
+    pushAlertsEnabled: true,
+    smsAlertsEnabled: false,
+    simulated: true,
+    location: {
+      latitude: kmToLat(42),
+      longitude: 77.2,
+      accuracyMeters: 12,
+      consent: false,
+    },
+  },
+];
+
+module.exports = { kmToLat, responders, fog, simulatedCitizens };

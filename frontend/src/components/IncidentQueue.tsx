@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ConfidenceLevel, IncidentSummary, Severity } from "../types";
+import { formatKmLabel, hasValidKm } from "../utils/location";
 
 export type QueueTab = "PENDING" | "ACTIVE" | "CLOSED";
 
@@ -69,7 +70,11 @@ export function IncidentQueue({
     const latest = newOnes[0];
     setAnnouncement(
       newOnes.length === 1
-        ? `New ${latest.severity} incident ${latest.incidentId} at KM ${latest.location.kmMarker}`
+        ? `New ${latest.severity} incident ${latest.incidentId} ${
+            hasValidKm(latest.location?.kmMarker)
+              ? `at KM ${latest.location.kmMarker}`
+              : "(KM unavailable)"
+          }`
         : `${newOnes.length} new incidents received, highest ${latest.severity} (${latest.incidentId})`
     );
 
@@ -237,7 +242,7 @@ export function IncidentQueue({
 
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span className="font-mono font-medium text-slate-200">
-                    KM {inc.location.kmMarker} {inc.location.direction ?? ""}
+                    {formatKmLabel(inc.location?.kmMarker)} {inc.location?.direction ?? ""}
                   </span>
                   <span className="font-mono text-slate-400">
                     {inc.reportCount} {inc.reportCount === 1 ? "report" : "reports"}

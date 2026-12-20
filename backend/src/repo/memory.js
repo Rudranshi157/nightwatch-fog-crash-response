@@ -19,11 +19,38 @@ function reset() {
     authSessions: new Map(),
     devices: new Map(),
     deviceLocations: new Map(),
+    notifications: new Map(),
     rateLimits: new Map(),
     counter: 100,
   };
   seedData.responders.forEach((r) => S.responders.set(r.unitId, { ...r }));
   seedData.fog.forEach((f) => S.fog.set(f.segmentId, { ...f, updatedAt: new Date().toISOString() }));
+  const now = new Date().toISOString();
+  (seedData.simulatedCitizens || []).forEach((c) => {
+    S.devices.set(c.deviceId, {
+      deviceId: c.deviceId,
+      ownerUserId: c.ownerUserId,
+      label: c.label,
+      fcmToken: `sim-fcm-${c.deviceId.toLowerCase()}`,
+      tokenHash: `sim-hash-${c.deviceId.toLowerCase()}`,
+      platform: c.platform,
+      appVersion: c.appVersion,
+      pushAlertsEnabled: c.pushAlertsEnabled,
+      smsAlertsEnabled: c.smsAlertsEnabled,
+      simulated: true,
+      createdAt: now,
+      updatedAt: now,
+    });
+    S.deviceLocations.set(c.ownerUserId, {
+      ownerUserId: c.ownerUserId,
+      latitude: c.location.latitude,
+      longitude: c.location.longitude,
+      accuracyMeters: c.location.accuracyMeters,
+      consent: c.location.consent,
+      simulated: true,
+      capturedAtIso: now,
+    });
+  });
 }
 reset();
 
@@ -195,12 +222,47 @@ module.exports = {
     S.devices.delete(deviceId);
   },
 
+  async listAllDevices() { return [...S.devices.values()].map(clone); },
+
   // consent-based device location
   async putDeviceLocation(loc) {
     S.deviceLocations.set(loc.ownerUserId, clone(loc));
     return clone(loc);
   },
   async getDeviceLocation(ownerUserId) { return clone(S.deviceLocations.get(ownerUserId) || null); },
+  async listDeviceLocations() { return [...S.deviceLocations.values()].map(clone); },
+
+  // simulated & dispatch notifications
+  async findNotificationByDedupKey(dedupKey) {
+    for (const n of S.notifications.values()) {
+      if (n.dedupKey === dedupKey) return clone(n);
+    }
+    return null;
+  },
+  async putNotification(rec) {
+    if (rec.dedupKey) {
+      for (const n of S.notifications.values()) {
+        if (n.dedupKey === rec.dedupKey) throw new ConflictError("duplicate notification");
+      }
+    }
+    S.notifications.set(rec.notificationId, clone(rec));
+    return clone(rec);
+  },
+  async getNotification(notificationId) {
+    return clone(S.notifications.get(notificationId) || null);
+  },
+  async listNotifications(filters = {}) {
+    return [...S.notifications.values()]
+      .filter((n) => {
+        if (filters.incidentId && n.incidentId !== filters.incidentId) return false;
+        if (filters.recipientType && n.recipientType !== filters.recipientType) return false;
+        if (filters.status && n.status !== filters.status) return false;
+        if (filters.recipientId && n.recipientId !== filters.recipientId) return false;
+        return true;
+      })
+      .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""))
+      .map(clone);
+  },
 
   // shared rate limiter (matches DynamoDB atomic fixed-window semantics)
   async consumeRateLimit(rateKey, windowMs, maxRequests, nowMs = Date.now()) {

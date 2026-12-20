@@ -6,6 +6,7 @@ import type {
   ResponderStatus,
   Severity,
 } from "../types";
+import { hasValidKm, hasValidWarningZone } from "../utils/location";
 
 interface HighwayMapProps {
   incidents: IncidentSummary[];
@@ -64,11 +65,16 @@ export function HighwayMap({
 
   const { minKm, maxKm, ticks } = useMemo(() => {
     const kms: number[] = [];
-    for (const f of fog) kms.push(f.kmStart, f.kmEnd);
-    for (const r of responders) kms.push(r.kmMarker);
+    for (const f of fog) {
+      if (hasValidKm(f.kmStart)) kms.push(f.kmStart);
+      if (hasValidKm(f.kmEnd)) kms.push(f.kmEnd);
+    }
+    for (const r of responders) {
+      if (hasValidKm(r.kmMarker)) kms.push(r.kmMarker);
+    }
     for (const inc of incidents) {
-      kms.push(inc.location.kmMarker);
-      if (inc.upstreamWarningZone) {
+      if (hasValidKm(inc.location?.kmMarker)) kms.push(inc.location.kmMarker);
+      if (hasValidWarningZone(inc.upstreamWarningZone)) {
         kms.push(inc.upstreamWarningZone.startKm, inc.upstreamWarningZone.endKm);
       }
     }
@@ -203,12 +209,12 @@ export function HighwayMap({
         </g>
 
         {/* Selected incident upstream warning zone */}
-        {selectedIncident?.upstreamWarningZone && (
+        {hasValidWarningZone(selectedIncident?.upstreamWarningZone) && selectedIncident && (
           <g aria-label="Selected incident upstream warning zone">
             {(() => {
               const zone = selectedIncident.upstreamWarningZone!;
-              const x1 = kmToX(zone.startKm);
-              const x2 = kmToX(zone.endKm);
+              const x1 = kmToX(zone.startKm!);
+              const x2 = kmToX(zone.endKm!);
               const leftX = Math.min(x1, x2);
               const width = Math.max(10, Math.abs(x2 - x1));
               const dir = selectedIncident.location.direction || "UP";
@@ -389,8 +395,11 @@ export function HighwayMap({
 
         {/* Incident pins */}
         <g aria-label="Incident pins">
-          {incidents.map((inc) => {
-            const x = kmToX(inc.location.kmMarker);
+          {incidents
+            .filter((inc) => hasValidKm(inc.location?.kmMarker))
+            .map((inc) => {
+            const km = inc.location.kmMarker as number;
+            const x = kmToX(km);
             const y = TRACK_Y;
             const r = SEVERITY_RADIUS[inc.severity];
             const fill = SEVERITY_COLOR[inc.severity];

@@ -38,5 +38,6 @@ export async function signOutAndClearUserState(): Promise<void> {
   store.discardEyewitnessDraft();
   store.discardSosDraft();
   store.setLastSubmission(null);
+  store.setNearbyLocationConsent(false);
   await clearPersistedNavigationState();
 }

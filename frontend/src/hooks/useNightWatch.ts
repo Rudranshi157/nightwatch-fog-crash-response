@@ -5,9 +5,15 @@ import {
   getFog,
   getIncident,
   getIncidents,
+  getNotificationRecipients,
+  getNotifications,
   getResponders,
 } from "../api/client";
-import type { IncidentStatus } from "../types";
+import type {
+  IncidentStatus,
+  NotificationRecipientType,
+  NotificationStatus,
+} from "../types";
 
 export const POLL_INTERVAL_MS = 3000;
 
@@ -57,6 +63,26 @@ export function useFlagged() {
   return useQuery({
     queryKey: ["flagged"],
     queryFn: getFlagged,
+    refetchInterval: POLL_INTERVAL_MS,
+  });
+}
+
+export function useNotifications(filters?: {
+  incidentId?: string;
+  recipientType?: NotificationRecipientType;
+  status?: NotificationStatus;
+}) {
+  return useQuery({
+    queryKey: ["notifications", filters ?? {}],
+    queryFn: () => getNotifications(filters),
+    refetchInterval: POLL_INTERVAL_MS,
+  });
+}
+
+export function useNotificationRecipients() {
+  return useQuery({
+    queryKey: ["notification-recipients"],
+    queryFn: getNotificationRecipients,
     refetchInterval: POLL_INTERVAL_MS,
   });
 }

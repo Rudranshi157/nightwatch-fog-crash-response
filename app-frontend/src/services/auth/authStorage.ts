@@ -1,7 +1,57 @@
 import * as SecureStore from 'expo-secure-store';
+import { Platform } from 'react-native';
 
 const AUTH_TOKEN_KEY = 'naitra_auth_token_v1';
 const AUTH_META_KEY = 'naitra_auth_meta_v1';
+
+interface AuthStorageAdapter {
+  setItem: (key: string, value: string) => Promise<void>;
+  getItem: (key: string) => Promise<string | null>;
+  deleteItem: (key: string) => Promise<void>;
+}
+
+/**
+ * Web storage fallback using window.localStorage.
+ * NOTE: localStorage is used only as a development-compatible web fallback and does
+ * not provide the same encrypted/hardware-backed security as native Expo SecureStore.
+ * Production web deployments should use secure, HttpOnly, SameSite cookies where supported.
+ */
+const webStorageAdapter: AuthStorageAdapter = {
+  async setItem(key: string, value: string): Promise<void> {
+    if (typeof globalThis.localStorage === 'undefined') {
+      throw new Error('Browser localStorage is unavailable for session persistence.');
+    }
+    globalThis.localStorage.setItem(key, value);
+  },
+  async getItem(key: string): Promise<string | null> {
+    if (typeof globalThis.localStorage === 'undefined') {
+      return null;
+    }
+    return globalThis.localStorage.getItem(key);
+  },
+  async deleteItem(key: string): Promise<void> {
+    if (typeof globalThis.localStorage === 'undefined') {
+      return;
+    }
+    globalThis.localStorage.removeItem(key);
+  },
+};
+
+const nativeStorageAdapter: AuthStorageAdapter = {
+  async setItem(key: string, value: string): Promise<void> {
+    await SecureStore.setItemAsync(key, value);
+  },
+  async getItem(key: string): Promise<string | null> {
+    return SecureStore.getItemAsync(key);
+  },
+  async deleteItem(key: string): Promise<void> {
+    await SecureStore.deleteItemAsync(key);
+  },
+};
+
+function getAuthStorageAdapter(): AuthStorageAdapter {
+  return Platform.OS === 'web' ? webStorageAdapter : nativeStorageAdapter;
+}
 
 const sessionExpiredListeners = new Set<() => void>();
 
@@ -67,13 +117,14 @@ export async function saveAuthSession(
   token: string,
   meta: AuthSessionMeta,
 ): Promise<void> {
-  await SecureStore.setItemAsync(AUTH_TOKEN_KEY, token);
-  await SecureStore.setItemAsync(AUTH_META_KEY, JSON.stringify(meta));
+  const storage = getAuthStorageAdapter();
+  await storage.setItem(AUTH_TOKEN_KEY, token);
+  await storage.setItem(AUTH_META_KEY, JSON.stringify(meta));
 }
 
 export async function getAuthToken(): Promise<string | null> {
   try {
-    const token = await SecureStore.getItemAsync(AUTH_TOKEN_KEY);
+    const token = await getAuthStorageAdapter().getItem(AUTH_TOKEN_KEY);
     if (!token) {
       return null;
     }
@@ -93,7 +144,7 @@ export async function getAuthSessionMeta(): Promise<AuthSessionMeta | null> {
     if (!token) {
       return null;
     }
-    const raw = await SecureStore.getItemAsync(AUTH_META_KEY);
+    const raw = await getAuthStorageAdapter().getItem(AUTH_META_KEY);
     if (!raw) {
       return null;
     }
@@ -113,22 +164,27 @@ export async function getAuthSessionMeta(): Promise<AuthSessionMeta | null> {
 }
 
 export async function updateStoredDeviceId(deviceId: string): Promise<void> {
-  const current = await getAuthSessionMeta();
-  if (!current) {
-    return;
+  try {
+    const current = await getAuthSessionMeta();
+    if (!current) {
+      return;
+    }
+    await getAuthStorageAdapter().setItem(
+      AUTH_META_KEY,
+      JSON.stringify({ ...current, deviceId }),
+    );
+  } catch {
+    // Non-fatal: device ID metadata update failure must not crash caller
   }
-  await SecureStore.setItemAsync(
-    AUTH_META_KEY,
-    JSON.stringify({ ...current, deviceId }),
-  );
 }
 
 export async function clearAuthSession(): Promise<void> {
   try {
-    await SecureStore.deleteItemAsync(AUTH_TOKEN_KEY);
-    await SecureStore.deleteItemAsync(AUTH_META_KEY);
+    const storage = getAuthStorageAdapter();
+    await storage.deleteItem(AUTH_TOKEN_KEY);
+    await storage.deleteItem(AUTH_META_KEY);
   } catch {
-    // Ensure logout never crashes on secure storage cleanup
+    // Ensure logout never crashes on storage cleanup
   }
 }
 

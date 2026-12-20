@@ -1,9 +1,0 @@
-{
-  "newReport": { "reportId": "RPT-00003", "text": "Truck and car collided, someone is trapped", "lat": 28.6361, "lon": 77.2, "kmMarker": 42, "direction": "UP", "source": "CALLER", "createdAt": "2026-12-18T03:41:02Z" },
-  "candidateReports": [
-    { "reportId": "RPT-00001", "text": "gaadi mein aag lag gayi", "lat": 28.636, "lon": 77.2, "kmMarker": 42, "direction": "UP", "source": "CALLER", "createdAt": "2026-12-18T03:40:10Z" }
-  ],
-  "existingIncidents": [
-    { "incidentId": "INC-2026-101", "location": { "lat": 28.636, "lon": 77.2, "kmMarker": 42, "direction": "UP" }, "reportCount": 2, "extractedFacts": { "vehicleCount": 3, "fire": true, "injuries": false, "trapped": false }, "sources": ["CALLER", "CALLER"], "updatedAt": "2026-12-18T03:40:50Z" }
-  ]
-}
