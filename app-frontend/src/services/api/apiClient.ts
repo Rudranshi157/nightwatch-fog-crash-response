@@ -3,7 +3,7 @@ import {
   isBackendConfigured,
   isHttpsUrlOrLocalDev,
 } from '../../config/env';
-import { getAuthToken } from '../auth/authStorage';
+import { expireAuthSession, getAuthToken } from '../auth/authStorage';
 
 export interface HttpRequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -85,6 +85,9 @@ export async function apiRequest<T>(
     }
 
     if (!response.ok) {
+      if (response.status === 401 && authHeaders.Authorization) {
+        await expireAuthSession();
+      }
       const serverMsg = extractServerErrorMessage(parsed, response.status);
 
       return {

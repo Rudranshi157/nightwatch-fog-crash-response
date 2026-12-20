@@ -547,3 +547,97 @@ test("POST /speech/transcribe validates audio/language, cleans temp files, and h
   assert.equal(resFail.status, 502);
   assert.equal(countTmpDirs(), baseTmpCount, "temp dir must be cleaned up even on provider error");
 });
+
+test("OTP dev simulator: logs OTP in local dev, blocked in production/dynamo, and preserves SNS provider", async () => {
+  otpProvider._setProvider(null);
+  const origOtpProvider = cfg.otpProvider;
+  const origStorage = cfg.storage;
+  const origNodeEnv = process.env.NODE_ENV;
+  const origEnvStorage = process.env.STORAGE;
+  const origConsoleLog = console.log;
+
+  try {
+    cfg.otpProvider = "dev";
+    cfg.storage = "memory";
+    process.env.NODE_ENV = "development";
+    delete process.env.STORAGE;
+
+    const logs = [];
+    console.log = (...args) => { logs.push(args.join(" ")); };
+
+    const reqRes = await req("POST", "/auth/request-otp", { body: { phoneNumber: "+919866666666" } });
+    assert.equal(reqRes.status, 200);
+    assert.equal(reqRes.body.otpSent, true);
+    assert.equal(reqRes.body.otp, undefined);
+
+    const simLine = logs.find((l) => l.startsWith("[OTP-SIMULATOR] Phone: +919866666666 | OTP: "));
+    assert.ok(simLine, "dev simulator must log [OTP-SIMULATOR] Phone: +91XXXXXXXXXX | OTP: XXXXXX");
+    const match = simLine.match(/OTP:\s*(\d{6})$/);
+    assert.ok(match, "logged OTP must be a 6-digit code");
+    const otp = match[1];
+
+    const verifyRes = await req("POST", "/auth/verify-otp", {
+      body: { phoneNumber: "+919866666666", otp },
+    });
+    assert.equal(verifyRes.status, 200);
+    assert.ok(verifyRes.body.accessToken);
+
+    const outRes = await req("POST", "/auth/logout", {
+      headers: { Authorization: `Bearer ${verifyRes.body.accessToken}` },
+    });
+    assert.equal(outRes.status, 200);
+
+    // Blocked when NODE_ENV=production
+    process.env.NODE_ENV = "production";
+    const prodRes = await req("POST", "/auth/request-otp", { body: { phoneNumber: "+919866666667" } });
+    assert.equal(prodRes.status, 503);
+
+    // Blocked when STORAGE=dynamo
+    process.env.NODE_ENV = "development";
+    process.env.STORAGE = "dynamo";
+    const dynEnvRes = await req("POST", "/auth/request-otp", { body: { phoneNumber: "+919866666668" } });
+    assert.equal(dynEnvRes.status, 503);
+
+    delete process.env.STORAGE;
+    cfg.storage = "dynamo";
+    const dynCfgRes = await req("POST", "/auth/request-otp", { body: { phoneNumber: "+919866666669" } });
+    assert.equal(dynCfgRes.status, 503);
+
+    // SNS provider remains functional: unconfigured DLT -> 503; configured DLT -> calls SNS PublishCommand
+    cfg.storage = "memory";
+    cfg.otpProvider = "sns";
+    const snsUnconf = await req("POST", "/auth/request-otp", { body: { phoneNumber: "+919866666670" } });
+    assert.equal(snsUnconf.status, 503);
+
+    const { SNSClient } = require("@aws-sdk/client-sns");
+    const origSnsSend = SNSClient.prototype.send;
+    const origEntity = process.env.SNS_DLT_ENTITY_ID;
+    const origTemplate = process.env.SNS_DLT_TEMPLATE_ID;
+    const origSender = process.env.SNS_SENDER_ID;
+    try {
+      process.env.SNS_DLT_ENTITY_ID = "entity-1";
+      process.env.SNS_DLT_TEMPLATE_ID = "tpl-1";
+      process.env.SNS_SENDER_ID = "NGTWCH";
+      let snsCalled = false;
+      SNSClient.prototype.send = async () => {
+        snsCalled = true;
+        return { MessageId: "sns-msg-1" };
+      };
+      const snsOk = await req("POST", "/auth/request-otp", { body: { phoneNumber: "+919866666671" } });
+      assert.equal(snsOk.status, 200);
+      assert.equal(snsOk.body.otpSent, true);
+      assert.equal(snsCalled, true);
+    } finally {
+      SNSClient.prototype.send = origSnsSend;
+      if (origEntity === undefined) delete process.env.SNS_DLT_ENTITY_ID; else process.env.SNS_DLT_ENTITY_ID = origEntity;
+      if (origTemplate === undefined) delete process.env.SNS_DLT_TEMPLATE_ID; else process.env.SNS_DLT_TEMPLATE_ID = origTemplate;
+      if (origSender === undefined) delete process.env.SNS_SENDER_ID; else process.env.SNS_SENDER_ID = origSender;
+    }
+  } finally {
+    console.log = origConsoleLog;
+    cfg.otpProvider = origOtpProvider;
+    cfg.storage = origStorage;
+    if (origNodeEnv === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = origNodeEnv;
+    if (origEnvStorage === undefined) delete process.env.STORAGE; else process.env.STORAGE = origEnvStorage;
+  }
+});

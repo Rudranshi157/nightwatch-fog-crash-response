@@ -34,6 +34,7 @@ import {
 } from '../../services/api/respondersApi';
 import {
   getAuthSessionMeta,
+  subscribeAuthSessionExpired,
   type AuthSessionMeta,
 } from '../../services/auth/authStorage';
 import {
@@ -175,6 +176,12 @@ export const EmergencyHomeScreen: React.FC<EmergencyHomeProps> = ({
         }
       });
 
+      const unsubscribeExpired = subscribeAuthSessionExpired(() => {
+        if (active) {
+          setAuthSession(null);
+        }
+      });
+
       void loadPendingSubmissions().then((items) => {
         if (active) {
           setPendingCount(items.filter((i) => i.status === 'queued').length);
@@ -200,6 +207,7 @@ export const EmergencyHomeScreen: React.FC<EmergencyHomeProps> = ({
 
       return () => {
         active = false;
+        unsubscribeExpired();
       };
     }, [loadAlerts, loadBackendContext, setLocationReading]),
   );

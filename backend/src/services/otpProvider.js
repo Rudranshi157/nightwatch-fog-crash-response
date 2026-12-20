@@ -37,9 +37,10 @@ async function sendOtp(phoneNumber, otp) {
   if (customProvider) return customProvider.sendOtp(phoneNumber, otp);
 
   if (cfg.otpProvider === "dev") {
-    if (process.env.NODE_ENV === "production" || cfg.storage === "dynamo") {
+    if (process.env.NODE_ENV === "production" || process.env.STORAGE === "dynamo" || cfg.storage === "dynamo") {
       return { ok: false, configured: false, error: "dev OTP provider is disabled in production" };
     }
+    console.log(`[OTP-SIMULATOR] Phone: ${phoneNumber} | OTP: ${otp}`);
     return { ok: true, configured: true, provider: "dev" };
   }
 

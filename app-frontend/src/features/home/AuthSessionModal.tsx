@@ -39,6 +39,19 @@ export const AuthSessionModal: React.FC<AuthSessionModalProps> = ({
   const [busy, setBusy] = useState(false);
   const [statusNote, setStatusNote] = useState<string | null>(null);
 
+  const handleClose = () => {
+    setOtpInput('');
+    setOtpRequested(false);
+    setStatusNote(null);
+    onClose();
+  };
+
+  const handleChangePhone = () => {
+    setOtpRequested(false);
+    setOtpInput('');
+    setStatusNote(null);
+  };
+
   const handleRequestOtp = async () => {
     const cleaned = phoneInput.trim();
     if (cleaned.length < 10) {
@@ -110,8 +123,8 @@ export const AuthSessionModal: React.FC<AuthSessionModalProps> = ({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.overlay} onPress={onClose}>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={handleClose}>
+      <Pressable style={styles.overlay} onPress={handleClose}>
         <Pressable
           style={styles.card}
           onPress={(e) => e.stopPropagation()}
@@ -206,13 +219,38 @@ export const AuthSessionModal: React.FC<AuthSessionModalProps> = ({
                 fullWidth
                 lang={lang}
               />
+
+              {otpRequested ? (
+                <View style={styles.secondaryActions}>
+                  <ActionButton
+                    testID="auth-resend-btn"
+                    label={isHi ? 'OTP पुनः भेजें' : 'Resend OTP'}
+                    onPress={() => {
+                      void handleRequestOtp();
+                    }}
+                    disabled={busy}
+                    variant="secondary"
+                    fullWidth
+                    lang={lang}
+                  />
+                  <ActionButton
+                    testID="auth-change-phone-btn"
+                    label={isHi ? 'फ़ोन नंबर बदलें' : 'Change Phone Number'}
+                    onPress={handleChangePhone}
+                    disabled={busy}
+                    variant="secondary"
+                    fullWidth
+                    lang={lang}
+                  />
+                </View>
+              ) : null}
             </View>
           )}
 
           <ActionButton
             testID="auth-close-btn"
             label={isHi ? 'बंद करें' : 'Close'}
-            onPress={onClose}
+            onPress={handleClose}
             variant="secondary"
             fullWidth
             lang={lang}
@@ -240,5 +278,8 @@ const styles = StyleSheet.create({
   },
   section: {
     gap: spacing.gutterMd,
+  },
+  secondaryActions: {
+    gap: spacing.gutterSm,
   },
 });

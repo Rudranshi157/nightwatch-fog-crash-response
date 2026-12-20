@@ -41,6 +41,9 @@ export async function requestPhoneOtp(
       message: 'Authentication endpoint not yet implemented on backend.',
     };
   }
+  if (res.status === 503) {
+    return { ok: false, reason: 'not_configured', message: res.message };
+  }
   if (res.status && res.status >= 400 && res.status < 500) {
     return { ok: false, reason: 'rejected', message: res.message };
   }
@@ -67,6 +70,9 @@ export async function verifyPhoneOtp(
         reason: 'missing_contract',
         message: 'Authentication verification endpoint not yet implemented on backend.',
       };
+    }
+    if (res.status === 503) {
+      return { ok: false, reason: 'not_configured', message: res.message };
     }
     if (res.status && res.status >= 400 && res.status < 500) {
       return { ok: false, reason: 'rejected', message: res.message };

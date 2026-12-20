@@ -325,38 +325,61 @@ def _crash_signature(text: str) -> set[str]:
     return tags
 
 
+def _texts_have_conflicting_descriptions(
+    new_text: str,
+    new_km: Optional[float],
+    other_texts: list[str],
+    other_km: Optional[float],
+) -> bool:
+    """Detect distinct nearby crashes (e.g., 'truck overturned' vs 'two bikes collided' 1 km apart)."""
+    combined_other_text = " ".join(t for t in other_texts if t).strip()
+    if not combined_other_text:
+        return False
+
+    new_sig = _crash_signature(new_text)
+    other_sig = _crash_signature(combined_other_text)
+
+    if "two_wheeler" in new_sig and "two_wheeler" not in other_sig and (
+        "heavy_vehicle" in other_sig or "overturn" in other_sig or "car" in other_sig
+    ):
+        return True
+    if "two_wheeler" in other_sig and "two_wheeler" not in new_sig and (
+        "heavy_vehicle" in new_sig or "overturn" in new_sig or "car" in new_sig
+    ):
+        return True
+
+    # Conflicting explicit KM markers >= 0.8 km apart
+    if new_km is not None and other_km is not None and abs(float(new_km) - float(other_km)) >= 0.8:
+        if _KM_RE.search(new_text) or _KM_RE.search(combined_other_text):
+            return True
+
+    return False
+
+
 def _has_conflicting_descriptions(
     new_text: str,
     new_km: Optional[float],
     inc: ExistingIncidentSummary,
     inc_candidates: list[ClusterReport],
 ) -> bool:
-    """Detect distinct nearby crashes (e.g., 'truck overturned' vs 'two bikes collided' 1 km apart)."""
     inc_texts = [inc.summary or ""] + [_combine_text(r) for r in inc_candidates]
-    combined_inc_text = " ".join(t for t in inc_texts if t).strip()
-    if not combined_inc_text:
-        return False
+    other_km = float(inc.location.kmMarker) if inc.location is not None else None
+    return _texts_have_conflicting_descriptions(new_text, new_km, inc_texts, other_km)
 
-    new_sig = _crash_signature(new_text)
-    inc_sig = _crash_signature(combined_inc_text)
 
-    if "two_wheeler" in new_sig and "two_wheeler" not in inc_sig and (
-        "heavy_vehicle" in inc_sig or "overturn" in inc_sig or "car" in inc_sig
-    ):
-        return True
-    if "two_wheeler" in inc_sig and "two_wheeler" not in new_sig and (
-        "heavy_vehicle" in new_sig or "overturn" in new_sig or "car" in new_sig
-    ):
-        return True
+def _resolve_km_marker(report: ClusterReport, extracted: dict[str, Any]) -> Optional[float]:
+    if report.kmMarker is not None:
+        return float(report.kmMarker)
+    if extracted.get("kmMarkerHint") is not None:
+        return float(extracted["kmMarkerHint"])
+    landmark = str(extracted.get("landmarkHint") or "").lower()
+    return _LANDMARK_KM.get(landmark)
 
-    # Conflicting explicit KM markers >= 0.8 km apart
-    inc_loc = inc.location
-    if new_km is not None and inc_loc is not None and abs(float(new_km) - float(inc_loc.kmMarker)) >= 0.8:
-        # Only treat as hard conflict if the report explicitly wrote a KM marker in text
-        if _KM_RE.search(new_text):
-            return True
 
-    return False
+def _format_km_out(km_val: Optional[float]) -> int | float:
+    if km_val is None:
+        return 0
+    return int(km_val) if isinstance(km_val, float) and km_val.is_integer() else km_val
 
 
 def _is_victim_sos(report: ClusterReport) -> bool:
@@ -507,23 +530,20 @@ def cluster_reports(
 
     resolved_dir_str = report.direction or extracted.get("directionHint")
     report_canon_dir = normalize_direction(resolved_dir_str)
-    report_km: Optional[float] = (
-        float(report.kmMarker)
-        if report.kmMarker is not None
-        else (
-            float(extracted["kmMarkerHint"])
-            if extracted["kmMarkerHint"] is not None
-            else _LANDMARK_KM.get(str(extracted.get("landmarkHint") or "").lower())
-        )
-    )
+    report_km = _resolve_km_marker(report, extracted)
     new_time = parse_iso_utc(report.createdAt)
     gps_missing = report.lat is None or report.lon is None
 
     # Group candidateReports by incidentId for conflicting-description & mergedReportIds tracking
     candidates_by_inc: dict[str, list[ClusterReport]] = {}
+    unassigned_candidates: list[ClusterReport] = []
+    seen_unassigned_ids: set[str] = {report.reportId}
     for cand in req.candidateReports:
         if cand.incidentId:
             candidates_by_inc.setdefault(cand.incidentId, []).append(cand)
+        elif cand.reportId not in seen_unassigned_ids:
+            seen_unassigned_ids.add(cand.reportId)
+            unassigned_candidates.append(cand)
 
     best_match: Optional[tuple[ExistingIncidentSummary, float, str, float]] = None
 
@@ -694,8 +714,7 @@ def cluster_reports(
 
     # Case B: NOISE isolation (non-emergency gibberish/test chatter, never Quick SOS)
     if not is_emergency and not victim_sos:
-        km_val = report_km if report_km is not None else 0
-        km_out: int | float = int(km_val) if isinstance(km_val, float) and km_val.is_integer() else km_val
+        km_out = _format_km_out(report_km)
         center_lat = float(report.lat) if report.lat is not None else 0.0
         center_lon = float(report.lon) if report.lon is not None else 0.0
         confidence, conf_level = _confidence_from(1, [report.source], is_noise=True)
@@ -721,6 +740,216 @@ def cluster_reports(
             locationUnknown=gps_missing,
             hasVictimSOS=False,
             reporterBreakdown=_compute_reporter_breakdown([report]),
+            latencyMs=latency_ms,
+        )
+
+    # Case B2: Group newReport with compatible unassigned candidateReports (no persistent incidentId yet)
+    matched_unassigned: list[tuple[ClusterReport, ExtractedFacts, bool, Optional[float], Optional[str], float]] = []
+    group_canon_dir = report_canon_dir
+    group_dir_str = resolved_dir_str
+    best_cand_llm_boost = 0.0
+
+    for cand in unassigned_candidates:
+        cand_text = _combine_text(cand)
+        cand_extracted = extract_facts_rules(cand_text, explicit_lang=cand.language)
+        cand_facts = _merge_client_facts(
+            ExtractedFacts(
+                vehicleCount=int(cand_extracted["vehicleCount"]),
+                fire=bool(cand_extracted["fire"]),
+                injuries=bool(cand_extracted["injuries"]),
+                trapped=bool(cand_extracted["trapped"]),
+            ),
+            cand.extractedFacts,
+        )
+        cand_victim_sos = _is_victim_sos(cand)
+        cand_is_emergency = (
+            bool(cand_extracted["isEmergency"])
+            or cand_victim_sos
+            or cand_facts.fire
+            or cand_facts.injuries
+            or cand_facts.trapped
+            or cand_facts.vehicleCount > 0
+        )
+        if not cand_is_emergency and not cand_victim_sos:
+            continue
+
+        # Time-window filter
+        cand_time = parse_iso_utc(cand.createdAt)
+        if new_time is not None and cand_time is not None:
+            if abs((new_time - cand_time).total_seconds()) > cfg.windowMinutes * 60:
+                continue
+
+        # Carriageway-direction exclusion (opposite carriageways never merge)
+        cand_dir_str = cand.direction or cand_extracted.get("directionHint")
+        cand_canon_dir = normalize_direction(cand_dir_str)
+        if group_canon_dir and cand_canon_dir and group_canon_dir != cand_canon_dir:
+            continue
+
+        cand_km = _resolve_km_marker(cand, cand_extracted)
+        km_diff = abs(report_km - cand_km) if (report_km is not None and cand_km is not None) else None
+        cand_gps_missing = cand.lat is None or cand.lon is None
+
+        effective_d: Optional[float] = None
+        llm_boost = 0.0
+
+        if not gps_missing and not cand_gps_missing:
+            d_km = haversine_km(float(report.lat), float(report.lon), float(cand.lat), float(cand.lon))
+            if km_diff is not None and km_diff > cfg.borderlineKm and (_KM_RE.search(combined_text) or _KM_RE.search(cand_text)):
+                continue
+            effective_d = min(d_km, km_diff) if (km_diff is not None and km_diff <= 0.8 and d_km <= cfg.borderlineKm) else d_km
+        else:
+            # Missing GPS: use compatible KM marker or non-generic landmark; never assume unknown locations match
+            if km_diff is not None and km_diff <= cfg.radiusKm:
+                effective_d = km_diff
+            else:
+                new_landmark = str(extracted.get("landmarkHint") or "").lower()
+                cand_landmark = str(cand_extracted.get("landmarkHint") or "").lower()
+                if new_landmark and new_landmark != "toll" and new_landmark == cand_landmark:
+                    effective_d = 0.5
+                else:
+                    continue
+
+        if effective_d is None:
+            continue
+
+        if effective_d <= cfg.radiusKm:
+            conflicting = effective_d > 0.35 and _texts_have_conflicting_descriptions(
+                combined_text, report_km, [cand_text], cand_km
+            )
+            if conflicting:
+                if req.mode == "AUTO" and client.is_enabled():
+                    try:
+                        judgment = client.judge_borderline_merge(
+                            combined_text,
+                            {"kmMarker": report_km, "direction": resolved_dir_str, "source": report.source},
+                            {
+                                "reportId": cand.reportId,
+                                "kmMarker": cand_km,
+                                "direction": cand_dir_str,
+                                "summary": cand_text,
+                                "extractedFacts": cand_facts.model_dump(),
+                            },
+                            effective_d,
+                            timeout_s=8.0,
+                        )
+                        used_llm = True
+                        if not judgment.sameIncident:
+                            continue
+                        llm_boost = judgment.confidenceBoost
+                    except LLMUnavailableError:
+                        continue
+                else:
+                    continue
+        elif cfg.radiusKm < effective_d <= cfg.borderlineKm:
+            if req.mode == "AUTO" and client.is_enabled():
+                try:
+                    judgment = client.judge_borderline_merge(
+                        combined_text,
+                        {"kmMarker": report_km, "direction": resolved_dir_str, "source": report.source},
+                        {
+                            "reportId": cand.reportId,
+                            "kmMarker": cand_km,
+                            "direction": cand_dir_str,
+                            "summary": cand_text,
+                            "extractedFacts": cand_facts.model_dump(),
+                        },
+                        effective_d,
+                        timeout_s=8.0,
+                    )
+                    used_llm = True
+                    if not judgment.sameIncident:
+                        continue
+                    llm_boost = judgment.confidenceBoost
+                except LLMUnavailableError:
+                    continue
+            else:
+                continue
+        else:
+            continue
+
+        if not group_canon_dir and cand_canon_dir:
+            group_canon_dir = cand_canon_dir
+        if not group_dir_str and cand_dir_str:
+            group_dir_str = cand_dir_str
+        best_cand_llm_boost = max(best_cand_llm_boost, llm_boost)
+        matched_unassigned.append(
+            (cand, cand_facts, bool(cand_extracted.get("fuelLeak")), cand_km, cand_dir_str, effective_d)
+        )
+
+    if matched_unassigned:
+        grouped_reports = [m[0] for m in matched_unassigned] + [report]
+        merged_facts = facts
+        group_fuel_leak = fuel_leak
+        km_values: list[float] = [report_km] if report_km is not None else []
+        min_dist = min(m[5] for m in matched_unassigned)
+
+        for _, cand_facts, cand_fuel, cand_km, _, _ in matched_unassigned:
+            merged_facts = _merge_incident_facts(merged_facts, cand_facts)
+            group_fuel_leak = group_fuel_leak or cand_fuel
+            if cand_km is not None:
+                km_values.append(cand_km)
+
+        gps_reports = [r for r in grouped_reports if r.lat is not None and r.lon is not None]
+        if gps_reports:
+            center_lat = round(sum(float(r.lat) for r in gps_reports) / len(gps_reports), 6)
+            center_lon = round(sum(float(r.lon) for r in gps_reports) / len(gps_reports), 6)
+        else:
+            center_lat = 0.0
+            center_lon = 0.0
+
+        avg_km = round(sum(km_values) / len(km_values), 2) if km_values else None
+        km_out = _format_km_out(avg_km)
+        location_unknown = (not gps_reports) and (not km_values)
+        new_count = len(grouped_reports)
+        all_sources = [r.source for r in grouped_reports]
+        has_victim = victim_sos or any(_is_victim_sos(r) for r in grouped_reports)
+        confidence, conf_level = _confidence_from(
+            new_count,
+            all_sources,
+            tight_agreement=(min_dist <= 0.5),
+            location_unknown=location_unknown,
+            llm_boost=best_cand_llm_boost,
+        )
+        severity = _severity_from(
+            merged_facts,
+            new_count,
+            has_victim_sos=has_victim,
+            fuel_leak=group_fuel_leak,
+        )
+        merged_ids = list(dict.fromkeys(r.reportId for r in grouped_reports))
+        breakdown = _compute_reporter_breakdown(grouped_reports)
+        summary = (
+            f"{new_count} reports describe a "
+            f"{'fire ' if merged_facts.fire else ''}"
+            f"{'multi-vehicle ' if merged_facts.vehicleCount >= 2 else ''}"
+            f"incident near KM {km_out}."
+        )
+        reason = (
+            f"Grouped {new_count} unassigned reports within {cfg.radiusKm:.1f} km and {cfg.windowMinutes} min "
+            f"on the same carriageway ({client.provider_name if used_llm else 'rules'})."
+        )
+        latency_ms = max(1, int((time.perf_counter() - started) * 1000))
+        return ClusterResponse(
+            decision="NEW_INCIDENT",
+            incidentId=None,
+            center=Location(
+                lat=center_lat,
+                lon=center_lon,
+                kmMarker=km_out,
+                direction=group_dir_str,
+            ),
+            reportCount=new_count,
+            confidence=confidence,
+            confidenceLevel=conf_level,
+            extractedFacts=merged_facts,
+            severityHint=severity,
+            summary=summary,
+            reasoning=reason,
+            usedLLM=used_llm,
+            mergedReportIds=merged_ids,
+            locationUnknown=location_unknown,
+            hasVictimSOS=has_victim,
+            reporterBreakdown=breakdown,
             latencyMs=latency_ms,
         )
 

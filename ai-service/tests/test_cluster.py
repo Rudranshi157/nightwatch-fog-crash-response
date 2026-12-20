@@ -451,3 +451,310 @@ def test_internal_key_auth_when_configured(monkeypatch) -> None:
         json={"text": "car fire at km 42"},
     )
     assert res_auth.status_code == 200
+
+
+def test_unassigned_candidates_nearby_same_direction_within_window_group_together(monkeypatch) -> None:
+    monkeypatch.delenv("BEDROCK_MODEL_ID", raising=False)
+    res = cluster_reports(
+        ClusterRequest.model_validate(
+            {
+                "newReport": {
+                    "reportId": "RPT-NEW-2",
+                    "text": "2 cars crashed near KM 42, fire visible",
+                    "lat": _km_lat(42.2),
+                    "lon": 77.2,
+                    "kmMarker": 42,
+                    "direction": "UP",
+                    "source": "VOICE_SOS",
+                    "reporterType": "VICTIM",
+                    "createdAt": _ts(120),
+                },
+                "candidateReports": [
+                    {
+                        "reportId": "RPT-CAND-1",
+                        "text": "truck hit car near KM 42, someone trapped",
+                        "lat": _km_lat(42.0),
+                        "lon": 77.2,
+                        "kmMarker": 42,
+                        "direction": "DELHI_TO_AGRA",
+                        "source": "CALLER",
+                        "createdAt": _ts(0),
+                    },
+                    # Duplicate of newReport in candidateReports must not double-count
+                    {
+                        "reportId": "RPT-NEW-2",
+                        "text": "2 cars crashed near KM 42, fire visible",
+                        "lat": _km_lat(42.2),
+                        "lon": 77.2,
+                        "kmMarker": 42,
+                        "direction": "UP",
+                        "source": "VOICE_SOS",
+                        "reporterType": "VICTIM",
+                        "createdAt": _ts(120),
+                    },
+                    # Unrelated far candidate must be excluded
+                    {
+                        "reportId": "RPT-CAND-FAR",
+                        "text": "crash at KM 65",
+                        "lat": _km_lat(65.0),
+                        "lon": 77.2,
+                        "kmMarker": 65,
+                        "direction": "UP",
+                        "source": "SIMULATOR",
+                        "createdAt": _ts(30),
+                    },
+                ],
+                "existingIncidents": [],
+            }
+        )
+    )
+    assert res.decision == "NEW_INCIDENT"
+    assert res.incidentId is None
+    assert res.reportCount == 2
+    assert res.mergedReportIds == ["RPT-CAND-1", "RPT-NEW-2"]
+    assert res.extractedFacts.fire is True
+    assert res.extractedFacts.trapped is True
+    assert res.extractedFacts.vehicleCount == 2
+    assert res.severityHint == "CRITICAL"
+    assert res.hasVictimSOS is True
+    assert res.locationUnknown is False
+    assert res.reporterBreakdown == {
+        "eyewitnessCount": 1,
+        "victimCount": 1,
+        "sensorCount": 0,
+        "simulatorCount": 0,
+    }
+    assert res.center.direction == "UP"
+    assert res.center.kmMarker == 42
+
+
+def test_unassigned_candidates_opposite_carriageways_remain_separate(monkeypatch) -> None:
+    monkeypatch.delenv("BEDROCK_MODEL_ID", raising=False)
+    res = cluster_reports(
+        ClusterRequest.model_validate(
+            {
+                "newReport": {
+                    "reportId": "RPT-NEW-DOWN",
+                    "text": "car crash near KM 42",
+                    "lat": _km_lat(42.0),
+                    "lon": 77.2001,
+                    "kmMarker": 42,
+                    "direction": "DOWN",
+                    "source": "CALLER",
+                    "createdAt": _ts(60),
+                },
+                "candidateReports": [
+                    {
+                        "reportId": "RPT-CAND-UP",
+                        "text": "car crash near KM 42",
+                        "lat": _km_lat(42.0),
+                        "lon": 77.2,
+                        "kmMarker": 42,
+                        "direction": "UP",
+                        "source": "TOLL_SENSOR",
+                        "createdAt": _ts(0),
+                    }
+                ],
+                "existingIncidents": [],
+            }
+        )
+    )
+    assert res.decision == "NEW_INCIDENT"
+    assert res.incidentId is None
+    assert res.reportCount == 1
+    assert res.mergedReportIds == ["RPT-NEW-DOWN"]
+    assert res.reporterBreakdown == {
+        "eyewitnessCount": 1,
+        "victimCount": 0,
+        "sensorCount": 0,
+        "simulatorCount": 0,
+    }
+
+
+def test_unassigned_candidates_outside_time_window_or_radius_remain_separate(monkeypatch) -> None:
+    monkeypatch.delenv("BEDROCK_MODEL_ID", raising=False)
+    # Outside 5-minute window
+    res_time = cluster_reports(
+        ClusterRequest.model_validate(
+            {
+                "newReport": {
+                    "reportId": "RPT-LATE-2",
+                    "text": "car crash at KM 42",
+                    "lat": _km_lat(42.0),
+                    "lon": 77.2,
+                    "kmMarker": 42,
+                    "direction": "UP",
+                    "source": "CALLER",
+                    "createdAt": _ts(6 * 60),
+                },
+                "candidateReports": [
+                    {
+                        "reportId": "RPT-EARLY-1",
+                        "text": "car crash at KM 42",
+                        "lat": _km_lat(42.0),
+                        "lon": 77.2,
+                        "kmMarker": 42,
+                        "direction": "UP",
+                        "source": "CALLER",
+                        "createdAt": _ts(0),
+                    }
+                ],
+                "existingIncidents": [],
+            }
+        )
+    )
+    assert res_time.decision == "NEW_INCIDENT"
+    assert res_time.reportCount == 1
+    assert res_time.mergedReportIds == ["RPT-LATE-2"]
+
+    # Outside 1.5 km radius
+    res_dist = cluster_reports(
+        ClusterRequest.model_validate(
+            {
+                "newReport": {
+                    "reportId": "RPT-FAR-2",
+                    "text": "car crash at KM 45",
+                    "lat": _km_lat(45.0),
+                    "lon": 77.2,
+                    "kmMarker": 45,
+                    "direction": "UP",
+                    "source": "CALLER",
+                    "createdAt": _ts(60),
+                },
+                "candidateReports": [
+                    {
+                        "reportId": "RPT-NEAR-1",
+                        "text": "car crash at KM 42",
+                        "lat": _km_lat(42.0),
+                        "lon": 77.2,
+                        "kmMarker": 42,
+                        "direction": "UP",
+                        "source": "CALLER",
+                        "createdAt": _ts(0),
+                    }
+                ],
+                "existingIncidents": [],
+            }
+        )
+    )
+    assert res_dist.decision == "NEW_INCIDENT"
+    assert res_dist.reportCount == 1
+    assert res_dist.mergedReportIds == ["RPT-FAR-2"]
+
+
+def test_unassigned_candidates_conflicting_descriptions_do_not_merge(monkeypatch) -> None:
+    monkeypatch.delenv("BEDROCK_MODEL_ID", raising=False)
+    res = cluster_reports(
+        ClusterRequest.model_validate(
+            {
+                "newReport": {
+                    "reportId": "RPT-BIKE-U",
+                    "text": "two bikes collided near KM 43",
+                    "lat": _km_lat(43.0),
+                    "lon": 77.2,
+                    "kmMarker": 43,
+                    "direction": "UP",
+                    "source": "CALLER",
+                    "createdAt": _ts(40),
+                },
+                "candidateReports": [
+                    {
+                        "reportId": "RPT-TRUCK-U",
+                        "text": "truck overturned near KM 42",
+                        "lat": _km_lat(42.0),
+                        "lon": 77.2,
+                        "kmMarker": 42,
+                        "direction": "UP",
+                        "source": "CALLER",
+                        "createdAt": _ts(0),
+                    }
+                ],
+                "existingIncidents": [],
+            }
+        )
+    )
+    assert res.decision == "NEW_INCIDENT"
+    assert res.incidentId is None
+    assert res.reportCount == 1
+    assert res.mergedReportIds == ["RPT-BIKE-U"]
+
+
+def test_unassigned_candidates_missing_gps_km_marker_and_unknown_location(monkeypatch) -> None:
+    monkeypatch.delenv("BEDROCK_MODEL_ID", raising=False)
+    # Missing GPS with compatible KM marker -> safely grouped
+    res_km = cluster_reports(
+        ClusterRequest.model_validate(
+            {
+                "newReport": {
+                    "reportId": "RPT-SOS-KM-2",
+                    "source": "VOICE_SOS",
+                    "reportingMode": "QUICK_SOS",
+                    "reporterType": "VICTIM",
+                    "text": "help near KM 42 agra side",
+                    "lat": None,
+                    "lon": None,
+                    "kmMarker": None,
+                    "createdAt": _ts(45),
+                },
+                "candidateReports": [
+                    {
+                        "reportId": "RPT-WIT-KM-1",
+                        "source": "CALLER",
+                        "text": "car accident near KM 42",
+                        "lat": _km_lat(42.0),
+                        "lon": 77.2,
+                        "kmMarker": 42,
+                        "direction": "UP",
+                        "createdAt": _ts(0),
+                    }
+                ],
+                "existingIncidents": [],
+            }
+        )
+    )
+    assert res_km.decision == "NEW_INCIDENT"
+    assert res_km.incidentId is None
+    assert res_km.reportCount == 2
+    assert res_km.mergedReportIds == ["RPT-WIT-KM-1", "RPT-SOS-KM-2"]
+    assert res_km.hasVictimSOS is True
+    assert res_km.locationUnknown is False
+    assert res_km.center.kmMarker == 42
+
+    # Missing GPS AND missing KM marker on both -> never assume a match, and Quick SOS is never dropped
+    res_unknown = cluster_reports(
+        ClusterRequest.model_validate(
+            {
+                "newReport": {
+                    "reportId": "RPT-SOS-UNK-2",
+                    "source": "VOICE_SOS",
+                    "reportingMode": "QUICK_SOS",
+                    "reporterType": "VICTIM",
+                    "text": "help I am hurt",
+                    "lat": None,
+                    "lon": None,
+                    "kmMarker": None,
+                    "createdAt": _ts(30),
+                },
+                "candidateReports": [
+                    {
+                        "reportId": "RPT-SOS-UNK-1",
+                        "source": "VOICE_SOS",
+                        "reportingMode": "QUICK_SOS",
+                        "reporterType": "VICTIM",
+                        "text": "accident help",
+                        "lat": None,
+                        "lon": None,
+                        "kmMarker": None,
+                        "createdAt": _ts(0),
+                    }
+                ],
+                "existingIncidents": [],
+            }
+        )
+    )
+    assert res_unknown.decision == "NEW_INCIDENT"
+    assert res_unknown.incidentId is None
+    assert res_unknown.reportCount == 1
+    assert res_unknown.mergedReportIds == ["RPT-SOS-UNK-2"]
+    assert res_unknown.locationUnknown is True
+    assert res_unknown.hasVictimSOS is True
